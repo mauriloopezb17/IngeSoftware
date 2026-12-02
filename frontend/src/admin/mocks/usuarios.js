@@ -16,6 +16,8 @@ export const usuariosSeed = [
     id: 1,
     nombreCompleto: 'Administrador (desarrollo)',
     correo: 'admin@parroquia.test',
+    telefono: '+59171234501',
+    cargo: 'Administrador del sistema (de ejemplo)',
     rol: { codigo: 'ADMINISTRADOR', nombre: 'Administrador' },
     sede: SEDE_PRINCIPAL,
     permisos: [
@@ -59,6 +61,8 @@ export const usuariosSeed = [
     id: 2,
     nombreCompleto: 'Párroco (desarrollo)',
     correo: 'parroco@parroquia.test',
+    telefono: '+59171234502',
+    cargo: 'Párroco (de ejemplo)',
     rol: { codigo: 'PARROCO', nombre: 'Párroco' },
     sede: SEDE_PRINCIPAL,
     permisos: [
@@ -102,6 +106,8 @@ export const usuariosSeed = [
     id: 3,
     nombreCompleto: 'Secretaría (desarrollo)',
     correo: 'secretaria@parroquia.test',
+    telefono: '71234503',
+    cargo: 'Secretaria parroquial (de ejemplo)',
     rol: { codigo: 'SECRETARIA', nombre: 'Secretaría' },
     sede: SEDE_PRINCIPAL,
     permisos: [
@@ -137,6 +143,8 @@ export const usuariosSeed = [
     id: 4,
     nombreCompleto: 'Marketing (desarrollo)',
     correo: 'marketing@parroquia.test',
+    telefono: null,
+    cargo: 'Comunicación parroquial (de ejemplo)',
     rol: { codigo: 'MARKETING', nombre: 'Marketing' },
     sede: SEDE_PRINCIPAL,
     permisos: [
@@ -160,6 +168,8 @@ export const usuariosSeed = [
     id: 5,
     nombreCompleto: 'Coordinador (desarrollo)',
     correo: 'coordinador@parroquia.test',
+    telefono: null,
+    cargo: 'Coordinador pastoral (de ejemplo)',
     rol: { codigo: 'COORDINADOR', nombre: 'Coordinador de grupo' },
     sede: SEDE_PRINCIPAL,
     permisos: ['multimedia.subir', 'multimedia.eliminar', 'noticias.redactar', 'grupos.detalle'],

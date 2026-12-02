@@ -62,8 +62,18 @@ describe('gestión de usuarios', () => {
     // Crear nuevo usuario con validación de contraseña < 10 y correo repetido
     await u.click(screen.getByRole('button', { name: /Nuevo usuario/ }));
     const dialogo = await screen.findByRole('dialog', { name: 'Nuevo usuario' });
+    expect(within(dialogo).getByRole('group', { name: 'Datos de la persona' })).toBeInTheDocument();
+    expect(within(dialogo).getByRole('group', { name: 'Acceso al panel' })).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText(
+        'Gestiona avisos, calendario, horarios, proclamas, boletines y páginas.',
+      ),
+    ).toBeInTheDocument();
+
     await u.type(within(dialogo).getByLabelText('Nombre completo'), 'María Elena Quispe');
     await u.type(within(dialogo).getByLabelText('Correo electrónico'), 'ADMIN@parroquia.test');
+    await u.type(within(dialogo).getByLabelText('Teléfono'), ' +591 7123-4567 ');
+    await u.type(within(dialogo).getByLabelText('Cargo'), 'Secretaria de prueba');
     await u.type(within(dialogo).getByLabelText('Contraseña inicial'), 'corta');
     await u.click(within(dialogo).getByRole('button', { name: 'Crear usuario' }));
     expect(await within(dialogo).findByText(/al menos 10 caracteres/i)).toBeInTheDocument();
@@ -81,6 +91,8 @@ describe('gestión de usuarios', () => {
     await u.click(within(dialogo).getByRole('button', { name: 'Crear usuario' }));
 
     expect(await screen.findByText('María Elena Quispe')).toBeInTheDocument();
+    expect(screen.getAllByText(/Secretaria de prueba/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Tel: \+59171234567/)).toBeInTheDocument();
 
     // Filtro por rol
     await u.selectOptions(screen.getByLabelText('Rol'), 'MARKETING');
