@@ -59,6 +59,13 @@ export async function autenticarToken(token) {
 
   if (!fila?.activo) throw ErrorApp.noAutenticado(MENSAJE_SESION_EXPIRADA);
 
+  if (fila.sesiones_validas_desde) {
+    const limiteMs = new Date(fila.sesiones_validas_desde).getTime();
+    if (!Number.isFinite(contenido.iat) || contenido.iat * 1000 < limiteMs) {
+      throw ErrorApp.noAutenticado(MENSAJE_SESION_EXPIRADA);
+    }
+  }
+
   return {
     fila,
     rol: ROLES.codigoDe(fila.rol_nombre),
@@ -85,8 +92,10 @@ export async function cambiarContrasena(
   const hashNuevo = await hashearContrasena(contrasenaNueva);
 
   // El cambio queda en la bitácora en la misma transacción; el hash se guarda como "[oculto]".
-  await transaccion(async (db) => {
+  // Se cierran las demás sesiones y se devuelve un token nuevo para renovar la cookie actual.
+  const sesionesValidasDesde = await transaccion(async (db) => {
     await usuarios.actualizarContrasena(usuarioId, hashNuevo, db);
+    const desde = await usuarios.cerrarSesiones(usuarioId, db);
     await registrarCambio(db, contexto, {
       entidad: 'usuario',
       entidadId: usuarioId,
@@ -94,6 +103,15 @@ export async function cambiarContrasena(
       anterior: { hash_contrasena: hashActual },
       nuevo: { hash_contrasena: hashNuevo },
     });
+    return desde;
+  });
+
+  const fila = await usuarios.buscarPorId(usuarioId);
+  return firmarToken({
+    id: fila.id,
+    rol: ROLES.codigoDe(fila.rol_nombre),
+    sede: fila.sede_id,
+    iat: Math.ceil(new Date(sesionesValidasDesde).getTime() / 1000),
   });
 }
 

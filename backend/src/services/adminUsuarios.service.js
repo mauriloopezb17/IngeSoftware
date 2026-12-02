@@ -280,6 +280,7 @@ export async function restablecerContrasena(id, contrasenaNueva, contexto) {
 
   await transaccion(async (db) => {
     await modelo.actualizarContrasena(id, hashNuevo, db);
+    await modelo.cerrarSesiones(id, db);
     await registrarCambio(db, contexto, {
       entidad: 'usuario',
       entidadId: id,

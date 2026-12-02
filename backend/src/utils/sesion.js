@@ -15,11 +15,12 @@ export function duracionEnSegundos(duracion) {
 
 // Firma el token de un usuario: { sub, rol, sede, iat, exp }. "rol" es el código de la API
 // (SECRETARIA) y "sede" el id de la sede o null. Devuelve también cuándo vence y cuánto dura.
-export function firmarToken({ id, rol, sede }) {
+export function firmarToken({ id, rol, sede, iat }) {
   const { jwt: configuracion } = obtenerEntorno();
   const duracionSegundos = duracionEnSegundos(configuracion.expiraEn);
+  const carga = iat !== undefined ? { rol, sede, iat } : { rol, sede };
 
-  const token = jwt.sign({ rol, sede }, configuracion.secreto, {
+  const token = jwt.sign(carga, configuracion.secreto, {
     algorithm: ALGORITMO,
     subject: String(id),
     expiresIn: duracionSegundos,

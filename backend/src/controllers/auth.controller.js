@@ -45,7 +45,7 @@ export async function yo(req, res) {
 
 // Comparte el límite de intentos con el login: mismos contadores, por IP y correo del usuario.
 export async function cambiarContrasena(req, res) {
-  await conLimiteDeIntentos(
+  const { token, duracionSegundos } = await conLimiteDeIntentos(
     { ip: req.ip, correo: req.usuario.fila.correo, log: req.log },
     () =>
       servicio.cambiarContrasena(
@@ -55,6 +55,7 @@ export async function cambiarContrasena(req, res) {
     esCambioFallido,
   );
 
+  establecerCookieSesion(res, token, duracionSegundos);
   req.log.info({ usuarioId: req.usuario.id }, 'Cambio de contraseña');
   res.set('Cache-Control', SIN_CACHE).status(204).end();
 }

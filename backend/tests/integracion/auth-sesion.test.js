@@ -225,7 +225,9 @@ describe('POST /api/auth/cambiar-contrasena', () => {
     expect(respuesta.status).toBe(204);
     expect(respuesta.text).toBe('');
     expect(respuesta.headers['cache-control']).toBe('no-store');
-    expect((await request(app).get('/api/auth/yo').set('Cookie', cookie)).status).toBe(200);
+    const cookieRenovada = respuesta.headers['set-cookie']?.[0]?.split(';')[0];
+    expect(cookieRenovada).toMatch(/^parroquia_sesion=/);
+    expect((await request(app).get('/api/auth/yo').set('Cookie', cookieRenovada)).status).toBe(200);
 
     const conLaNueva = await request(app)
       .post('/api/auth/login')

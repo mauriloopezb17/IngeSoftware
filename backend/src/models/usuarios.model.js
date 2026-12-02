@@ -9,6 +9,8 @@ const seleccionSesion = (columnasExtra = '') => `
          u.correo,
          u.activo,
          u.fecha_ultimo_acceso,
+         -- Bloque B (ola 1): validez de sesiones
+         u.sesiones_validas_desde,
          r.nombre AS rol_nombre,
          s.id     AS sede_id,
          s.nombre AS sede_nombre,
@@ -41,6 +43,14 @@ export async function obtenerHashContrasena(id) {
 // "db" permite ejecutarlo dentro de una transacción (ej. junto con la bitácora).
 export async function actualizarContrasena(id, hashContrasena, db = { consultar }) {
   await db.consultar('UPDATE usuario SET hash_contrasena = $2 WHERE id = $1', [id, hashContrasena]);
+}
+
+export async function cerrarSesiones(id, db = { consultar }) {
+  const { rows } = await db.consultar(
+    'UPDATE usuario SET sesiones_validas_desde = now() WHERE id = $1 RETURNING sesiones_validas_desde',
+    [id],
+  );
+  return rows[0]?.sesiones_validas_desde;
 }
 
 export async function gruposAsignadosDe(usuarioId, db = { consultar }) {
