@@ -9,7 +9,7 @@ test.beforeEach(() => {
 
 test('recuperación de contraseña por correo con enlace de un solo uso', async ({ browser, page }) => {
   const sufijo = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const correoPrueba = `e2e-recup-${sufijo}@parroquia.test`;
+  const correoPrueba = `e2e-recup-${sufijo}@ejemplo.test`;
   const contrasenaNueva = `NuevaClave-${sufijo}!`;
 
   // El Administrador crea un usuario de prueba único (nunca se modifican los usuarios del seed).
