@@ -100,26 +100,28 @@ describe('panel: rutas protegidas y menú por rol', () => {
       expect(screen.getByRole('navigation', { name: 'Menú principal' })).toBeInTheDocument();
     });
 
-    it('el Administrador ve las 14 secciones', async () => {
+    it('el Administrador ve las 15 secciones', async () => {
       await iniciarSesion('admin@parroquia.test');
       montar('/admin/inicio');
 
       expect(await titulosDelMenu()).toEqual(titulos(...todas));
     });
 
-    it('el Párroco ve todas las secciones (Usuarios en solo lectura)', async () => {
+    it('el Párroco ve todas las secciones excepto Documentación de la API', async () => {
       await iniciarSesion('parroco@parroquia.test');
       montar('/admin/inicio');
 
-      expect(await titulosDelMenu()).toEqual(titulos(...todas));
+      expect(await titulosDelMenu()).toEqual(titulos(...todas.filter((c) => c !== 'documentacion')));
     });
 
-    it('Secretaría y Marketing no ven Usuarios ni Bitácora', async () => {
+    it('Secretaría y Marketing no ven Usuarios, Bitácora ni Documentación de la API', async () => {
       for (const correo of ['secretaria@parroquia.test', 'marketing@parroquia.test']) {
         await iniciarSesion(correo);
         const { unmount } = montar('/admin/inicio');
 
-        expect(await titulosDelMenu()).toEqual(titulos(...todas.filter((c) => c !== 'usuarios' && c !== 'bitacora')));
+        expect(await titulosDelMenu()).toEqual(
+          titulos(...todas.filter((c) => c !== 'usuarios' && c !== 'bitacora' && c !== 'documentacion')),
+        );
         unmount();
         queryClient.clear();
       }
