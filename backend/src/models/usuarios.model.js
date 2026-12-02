@@ -7,6 +7,8 @@ const seleccionSesion = (columnasExtra = '') => `
   SELECT u.id,
          u.nombre_completo,
          u.correo,
+         u.telefono,
+         u.cargo,
          u.activo,
          u.fecha_ultimo_acceso,
          r.nombre AS rol_nombre,
