@@ -47,6 +47,7 @@ const RUTAS_DEL_INDICE = [
   'paginas',
   'bitacora',
   'usuarios',
+  'documentacion-api',
 ];
 
 async function abrir(correo, ruta) {
@@ -80,6 +81,7 @@ describe('rutas del panel', () => {
       (s) =>
         s.clave !== 'inicio' &&
         s.clave !== 'multimedia' &&
+        s.clave !== 'documentacion' &&
         !Object.hasOwn(pantallasContenido, s.clave) &&
         !Object.hasOwn(pantallasPublicaciones, s.clave),
     ),
@@ -98,8 +100,11 @@ describe('rutas del panel', () => {
   it.each([
     ['marketing@parroquia.test', 'usuarios'],
     ['marketing@parroquia.test', 'bitacora'],
+    ['marketing@parroquia.test', 'documentacion-api'],
     ['secretaria@parroquia.test', 'usuarios'],
     ['secretaria@parroquia.test', 'bitacora'],
+    ['secretaria@parroquia.test', 'documentacion-api'],
+    ['parroco@parroquia.test', 'documentacion-api'],
   ])('%s recibe «sin permiso» en /admin/%s', async (correo, ruta) => {
     await abrir(correo, ruta);
 
