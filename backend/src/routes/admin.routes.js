@@ -6,6 +6,7 @@ import { listarCatalogosDelPanel } from '../controllers/catalogos.controller.js'
 import { autenticar } from '../middlewares/autenticar.js';
 import { restringirRutasCoordinador } from '../middlewares/autorizar.js';
 import adminBoletinesRoutes from './adminBoletines.routes.js';
+import adminDocumentacionRoutes from './adminDocumentacion.routes.js';
 import adminEventosRoutes from './adminEventos.routes.js';
 import adminPaginasRoutes from './adminPaginas.routes.js';
 import adminProclamasRoutes from './adminProclamas.routes.js';
@@ -42,5 +43,6 @@ router.use('/eventos', adminEventosRoutes);
 router.use('/proclamas', adminProclamasRoutes);
 router.use('/boletines', adminBoletinesRoutes);
 router.use('/paginas', adminPaginasRoutes);
+router.use('/documentacion', adminDocumentacionRoutes);
 
 export default router;
