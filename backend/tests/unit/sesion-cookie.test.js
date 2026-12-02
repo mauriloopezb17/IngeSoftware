@@ -10,6 +10,7 @@ vi.mock('../../src/config/entorno.js', async (importOriginal) => {
     DATABASE_URL: 'postgres://usuario:clave@localhost:5432/db_portal_cms',
     REDIS_URL: 'redis://localhost:6379',
     JWT_SECRET: 'secreto-de-produccion-de-prueba-0123456789',
+    URL_FRONTEND: 'https://pasionistas.org.bo',
     NODE_ENV: 'production',
   });
   return { ...original, obtenerEntorno: () => entorno };

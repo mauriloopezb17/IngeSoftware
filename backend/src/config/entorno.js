@@ -178,6 +178,45 @@ const esquemaEntorno = z
     OCI_S3_ACCESS_KEY_ID: opcional(z.string()),
     OCI_S3_SECRET_ACCESS_KEY: opcional(z.string()),
     CDN_PUBLIC_URL: opcional(urlConProtocolo(['https:', 'http:'], 'debe ser una URL http(s).')),
+    CORREO_TRANSPORTE: opcional(
+      z.enum(['smtp', 'archivo', 'memoria', 'desactivado'], {
+        error: 'debe ser smtp, archivo, memoria o desactivado.',
+      }),
+    ),
+    SMTP_HOST: opcional(z.string().trim().min(1, 'no puede ser vacío.')),
+    SMTP_PUERTO: sinVacio(
+      z.coerce
+        .number({ error: 'debe ser un número.' })
+        .int('debe ser un número entero.')
+        .min(1, 'debe estar entre 1 y 65535.')
+        .max(65535, 'debe estar entre 1 y 65535.')
+        .default(587),
+    ),
+    SMTP_SEGURO: sinVacio(
+      z
+        .enum(['true', 'false'], { error: 'debe ser true o false.' })
+        .default('false')
+        .transform((valor) => valor === 'true'),
+    ),
+    SMTP_USUARIO: opcional(z.string().trim().min(1, 'no puede ser vacío.')),
+    SMTP_CONTRASENA: opcional(z.string().min(1, 'no puede ser vacía.')),
+    CORREO_REMITENTE: opcional(
+      z
+        .string()
+        .trim()
+        .regex(
+          /^([^<>]+<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/,
+          'debe tener el formato "Nombre <correo@dominio>" o un correo válido.',
+        ),
+    ),
+    CORREO_CARPETA: opcional(z.string().trim().min(1, 'no puede ser vacía.')),
+    URL_FRONTEND: sinVacio(
+      z
+        .string()
+        .transform((valor) => valor.trim().replace(/\/+$/, ''))
+        .pipe(urlConProtocolo(['http:', 'https:'], 'debe ser una URL http(s).'))
+        .optional(),
+    ),
   })
   .superRefine((variables, contexto) => {
     if (variables.NODE_ENV === 'production' && variables.JWT_SECRET === JWT_SECRET_DE_EJEMPLO) {
@@ -198,6 +237,67 @@ const esquemaEntorno = z
           message: 'falta: las variables OCI_S3_* se configuran todas juntas o ninguna.',
         });
       }
+    }
+
+    const transporteCorreo =
+      variables.CORREO_TRANSPORTE ?? (variables.NODE_ENV === 'test' ? 'memoria' : 'desactivado');
+
+    if (variables.NODE_ENV === 'production') {
+      if (transporteCorreo === 'archivo' || transporteCorreo === 'memoria') {
+        contexto.addIssue({
+          code: 'custom',
+          path: ['CORREO_TRANSPORTE'],
+          message: 'no se admite archivo ni memoria en producción; usa smtp o desactivado.',
+        });
+      }
+
+      if (variables.URL_FRONTEND === undefined) {
+        contexto.addIssue({
+          code: 'custom',
+          path: ['URL_FRONTEND'],
+          message: 'es obligatoria en producción.',
+        });
+      } else if (new URL(variables.URL_FRONTEND).protocol !== 'https:') {
+        contexto.addIssue({
+          code: 'custom',
+          path: ['URL_FRONTEND'],
+          message: 'debe usar https en producción.',
+        });
+      }
+    }
+
+    if (transporteCorreo === 'smtp') {
+      if (variables.SMTP_HOST === undefined) {
+        contexto.addIssue({
+          code: 'custom',
+          path: ['SMTP_HOST'],
+          message: 'es obligatoria cuando CORREO_TRANSPORTE es smtp.',
+        });
+      }
+      if (variables.CORREO_REMITENTE === undefined) {
+        contexto.addIssue({
+          code: 'custom',
+          path: ['CORREO_REMITENTE'],
+          message: 'es obligatoria cuando CORREO_TRANSPORTE es smtp.',
+        });
+      }
+    }
+
+    if (transporteCorreo === 'archivo' && variables.CORREO_CARPETA === undefined) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['CORREO_CARPETA'],
+        message: 'es obligatoria cuando CORREO_TRANSPORTE es archivo.',
+      });
+    }
+
+    if ((variables.SMTP_USUARIO !== undefined) !== (variables.SMTP_CONTRASENA !== undefined)) {
+      const faltante = variables.SMTP_USUARIO === undefined ? 'SMTP_USUARIO' : 'SMTP_CONTRASENA';
+      contexto.addIssue({
+        code: 'custom',
+        path: [faltante],
+        message: 'SMTP_USUARIO y SMTP_CONTRASENA deben configurarse juntas o ninguna.',
+      });
     }
   });
 
@@ -232,6 +332,8 @@ export function validarEntorno(variables) {
 
   const v = resultado.data;
   const ociConfigurado = v.OCI_S3_ENDPOINT !== undefined;
+  const transporteCorreo =
+    v.CORREO_TRANSPORTE ?? (v.NODE_ENV === 'test' ? 'memoria' : 'desactivado');
 
   return Object.freeze({
     modo: v.NODE_ENV,
@@ -246,6 +348,19 @@ export function validarEntorno(variables) {
     redisUrl: v.REDIS_URL,
     cacheHabilitada: v.CACHE_HABILITADA,
     jwt: Object.freeze({ secreto: v.JWT_SECRET, expiraEn: v.JWT_EXPIRA_EN }),
+    urlFrontend: v.URL_FRONTEND ?? 'http://localhost:5173',
+    correo: Object.freeze({
+      transporte: transporteCorreo,
+      remitente: v.CORREO_REMITENTE ?? null,
+      carpeta: v.CORREO_CARPETA ?? null,
+      smtp: Object.freeze({
+        host: v.SMTP_HOST ?? null,
+        puerto: v.SMTP_PUERTO,
+        seguro: v.SMTP_SEGURO,
+        usuario: v.SMTP_USUARIO ?? null,
+        contrasena: v.SMTP_CONTRASENA ?? null,
+      }),
+    }),
     almacenamiento: ociConfigurado
       ? Object.freeze({
           endpoint: v.OCI_S3_ENDPOINT,

@@ -193,7 +193,11 @@ describe('validarEntorno', () => {
   });
 
   it('no permite el JWT_SECRET de ejemplo en producción', () => {
-    const variables = { ...BASE, JWT_SECRET: 'cambiar-por-un-secreto-largo-y-aleatorio' };
+    const variables = {
+      ...BASE,
+      URL_FRONTEND: 'https://pasionistas.org.bo',
+      JWT_SECRET: 'cambiar-por-un-secreto-largo-y-aleatorio',
+    };
 
     expect(validarEntorno(variables).modo).toBe('development');
     expect(problemasDe({ ...variables, NODE_ENV: 'production' })).toEqual([
@@ -226,6 +230,130 @@ describe('validarEntorno', () => {
       expect(validarEntorno({ ...BASE, LOG_ARCHIVO: ' logs/api.log ' }).logArchivo).toBe(
         'logs/api.log',
       );
+    });
+  });
+
+  describe('correo y URL_FRONTEND', () => {
+    it('usa memoria en test, desactivado en desarrollo y http://localhost:5173 por defecto', () => {
+      expect(validarEntorno(BASE)).toMatchObject({
+        urlFrontend: 'http://localhost:5173',
+        correo: {
+          transporte: 'desactivado',
+          remitente: null,
+          carpeta: null,
+          smtp: { host: null, puerto: 587, seguro: false, usuario: null, contrasena: null },
+        },
+      });
+
+      expect(validarEntorno({ ...BASE, NODE_ENV: 'test' }).correo.transporte).toBe('memoria');
+    });
+
+    it('quita la barra final de URL_FRONTEND y la exige con https en producción', () => {
+      expect(
+        validarEntorno({ ...BASE, URL_FRONTEND: 'https://pasionistas.org.bo/' }).urlFrontend,
+      ).toBe('https://pasionistas.org.bo');
+
+      expect(problemasDe({ ...BASE, NODE_ENV: 'production' })).toEqual([
+        'URL_FRONTEND: es obligatoria en producción.',
+      ]);
+      expect(
+        problemasDe({
+          ...BASE,
+          NODE_ENV: 'production',
+          URL_FRONTEND: 'http://pasionistas.org.bo',
+        }),
+      ).toEqual(['URL_FRONTEND: debe usar https en producción.']);
+    });
+
+    it('no admite transporte archivo ni memoria en producción', () => {
+      for (const transporte of ['archivo', 'memoria']) {
+        expect(
+          problemasDe({
+            ...BASE,
+            NODE_ENV: 'production',
+            URL_FRONTEND: 'https://pasionistas.org.bo',
+            CORREO_TRANSPORTE: transporte,
+            ...(transporte === 'archivo' ? { CORREO_CARPETA: '/tmp/correos' } : {}),
+          }),
+        ).toEqual([
+          'CORREO_TRANSPORTE: no se admite archivo ni memoria en producción; usa smtp o desactivado.',
+        ]);
+      }
+    });
+
+    it('exige SMTP_HOST y CORREO_REMITENTE con smtp, y CORREO_CARPETA con archivo', () => {
+      expect(
+        problemasDe({ ...BASE, CORREO_TRANSPORTE: 'smtp' }).map((p) => p.split(':')[0]),
+      ).toEqual(['SMTP_HOST', 'CORREO_REMITENTE']);
+
+      expect(problemasDe({ ...BASE, CORREO_TRANSPORTE: 'archivo' })).toEqual([
+        'CORREO_CARPETA: es obligatoria cuando CORREO_TRANSPORTE es archivo.',
+      ]);
+    });
+
+    it('exige SMTP_USUARIO y SMTP_CONTRASENA juntas o ninguna', () => {
+      expect(
+        problemasDe({
+          ...BASE,
+          CORREO_TRANSPORTE: 'smtp',
+          SMTP_HOST: 'localhost',
+          SMTP_PUERTO: '1025',
+          CORREO_REMITENTE: 'Parroquia <no-responder@parroquia.test>',
+          SMTP_USUARIO: 'usuario',
+        }),
+      ).toEqual([
+        'SMTP_CONTRASENA: SMTP_USUARIO y SMTP_CONTRASENA deben configurarse juntas o ninguna.',
+      ]);
+
+      expect(
+        problemasDe({
+          ...BASE,
+          CORREO_TRANSPORTE: 'smtp',
+          SMTP_HOST: 'localhost',
+          CORREO_REMITENTE: 'Parroquia <no-responder@parroquia.test>',
+          SMTP_CONTRASENA: 'clave',
+        }),
+      ).toEqual([
+        'SMTP_USUARIO: SMTP_USUARIO y SMTP_CONTRASENA deben configurarse juntas o ninguna.',
+      ]);
+    });
+
+    it('acepta configuración smtp sin usuario (Mailpit) y con usuario (Gmail)', () => {
+      const mailpit = validarEntorno({
+        ...BASE,
+        CORREO_TRANSPORTE: 'smtp',
+        SMTP_HOST: 'localhost',
+        SMTP_PUERTO: '1025',
+        SMTP_SEGURO: 'false',
+        CORREO_REMITENTE: 'Parroquia <no-responder@parroquia.test>',
+      });
+      expect(mailpit.correo.smtp).toEqual({
+        host: 'localhost',
+        puerto: 1025,
+        seguro: false,
+        usuario: null,
+        contrasena: null,
+      });
+
+      const gmail = validarEntorno({
+        ...BASE,
+        NODE_ENV: 'production',
+        URL_FRONTEND: 'https://pasionistas.org.bo',
+        CORREO_TRANSPORTE: 'smtp',
+        SMTP_HOST: 'smtp.gmail.com',
+        SMTP_PUERTO: '465',
+        SMTP_SEGURO: 'true',
+        SMTP_USUARIO: 'parroquia@gmail.com',
+        SMTP_CONTRASENA: 'clave-de-aplicacion',
+        CORREO_REMITENTE: 'Parroquia <parroquia@gmail.com>',
+      });
+      expect(gmail.correo.smtp).toEqual({
+        host: 'smtp.gmail.com',
+        puerto: 465,
+        seguro: true,
+        usuario: 'parroquia@gmail.com',
+        contrasena: 'clave-de-aplicacion',
+      });
     });
   });
 });

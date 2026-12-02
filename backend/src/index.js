@@ -42,6 +42,12 @@ if (!almacenamientoConfigurado()) {
   );
 }
 
+if (entorno.esProduccion && entorno.correo.transporte === 'desactivado') {
+  logger.warn(
+    'Servicio de correo desactivado (CORREO_TRANSPORTE=desactivado): la recuperación de contraseña no enviará correos',
+  );
+}
+
 const app = createApp();
 
 // Una subida de 2 GB tarda: se amplía el plazo para recibir una petición completa (por defecto
