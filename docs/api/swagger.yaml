@@ -1747,7 +1747,90 @@ paths:
   # <<< panel-usuarios <<<
 
   # >>> documentacion (dueño: A) >>>
-  # (vacío: se completa en la Parte 2)
+  /admin/documentacion:
+    get:
+      operationId: obtenerDocumentacionApi
+      summary: Obtener la especificación OpenAPI de la API
+      description: |
+        Devuelve el contrato OpenAPI 3.1 completo convertido a JSON.
+        Disponible únicamente para el rol **Administrador**.
+      tags:
+        - Documentación
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - documentacion.ver
+      responses:
+        "200":
+          description: Documento OpenAPI 3.1 completo envuelto en `datos`.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-cache
+            ETag:
+              schema:
+                type: string
+                example: '"a1b2c3d4e5f6"'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaDocumentacionApi"
+              example:
+                datos:
+                  openapi: 3.1.0
+                  info:
+                    title: API del Portal y Panel Parroquial
+                    version: 1.0.0
+                  paths: {}
+        "304":
+          description: El documento no cambió respecto al `ETag` enviado en `If-None-Match`.
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /admin/documentacion/swagger.yaml:
+    get:
+      operationId: descargarSwaggerYaml
+      summary: Descargar el archivo swagger.yaml original
+      description: |
+        Descarga el archivo fuente `swagger.yaml` tal como está en el servidor.
+        Disponible únicamente para el rol **Administrador**.
+      tags:
+        - Documentación
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - documentacion.ver
+      responses:
+        "200":
+          description: Archivo YAML descargable.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="swagger.yaml"
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-cache
+            ETag:
+              schema:
+                type: string
+                example: '"a1b2c3d4e5f6"'
+          content:
+            application/yaml:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
   # <<< documentacion <<<
 
 components:
@@ -2864,5 +2947,27 @@ components:
     # <<< panel-usuarios <<<
 
     # >>> documentacion (dueño: A) >>>
-    # (vacío: se completa en la Parte 2)
+    RespuestaDocumentacionApi:
+      type: object
+      required: [datos]
+      properties:
+        datos:
+          type: object
+          required: [openapi, info, paths]
+          additionalProperties: true
+          properties:
+            openapi:
+              type: string
+            info:
+              type: object
+              required: [title, version]
+              additionalProperties: true
+              properties:
+                title:
+                  type: string
+                version:
+                  type: string
+            paths:
+              type: object
+              additionalProperties: true
     # <<< documentacion <<<

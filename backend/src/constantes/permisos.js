@@ -32,6 +32,7 @@ const MATRIZ = [
   ['paginas.gestionar', [ADMINISTRADOR, PARROCO, SECRETARIA]],
   ['usuarios.gestionar', [ADMINISTRADOR]],
   ['bitacora.ver', [ADMINISTRADOR, PARROCO]],
+  ['documentacion.ver', [ADMINISTRADOR]],
   ['publicaciones.exportar', [ADMINISTRADOR, PARROCO, SECRETARIA, MARKETING]],
   ['eventos.exportar', [ADMINISTRADOR, PARROCO, SECRETARIA, MARKETING]],
   ['boletines.exportar', [ADMINISTRADOR, PARROCO, SECRETARIA, MARKETING]],
