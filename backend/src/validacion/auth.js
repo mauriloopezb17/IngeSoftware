@@ -33,3 +33,24 @@ export const cuerpoLogin = z.strictObject({
     .min(1, 'Es obligatoria.')
     .max(200, 'Debe tener como máximo 200 caracteres.'),
 });
+
+export const cuerpoRecuperarContrasena = z.strictObject({
+  correo: correoUsuario,
+});
+
+export const cuerpoValidarTokenRecuperacion = z.strictObject({
+  token: z
+    .string({ error: 'Es obligatorio.' })
+    .trim()
+    .min(1, 'Es obligatorio.')
+    .max(200, 'Debe tener como máximo 200 caracteres.'),
+});
+
+export const cuerpoRestablecerContrasena = z.strictObject({
+  token: z
+    .string({ error: 'Es obligatorio.' })
+    .trim()
+    .min(1, 'Es obligatorio.')
+    .max(200, 'Debe tener como máximo 200 caracteres.'),
+  contrasenaNueva,
+});

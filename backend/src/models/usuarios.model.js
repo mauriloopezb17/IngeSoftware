@@ -46,9 +46,10 @@ export async function actualizarContrasena(id, hashContrasena, db = { consultar 
 }
 
 export async function cerrarSesiones(id, db = { consultar }) {
+  const ahora = new Date();
   const { rows } = await db.consultar(
-    'UPDATE usuario SET sesiones_validas_desde = now() WHERE id = $1 RETURNING sesiones_validas_desde',
-    [id],
+    'UPDATE usuario SET sesiones_validas_desde = $2 WHERE id = $1 RETURNING sesiones_validas_desde',
+    [id, ahora],
   );
   return rows[0]?.sesiones_validas_desde;
 }

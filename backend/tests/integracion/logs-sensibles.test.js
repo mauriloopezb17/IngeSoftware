@@ -2,13 +2,15 @@
 // datos de contacto de observaciones y URLs/filtros con correos o teléfonos.
 import { PassThrough } from 'node:stream';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { validarEntorno } from '../../src/config/entorno.js';
 import { crearLogger, establecerLogger, reiniciarLogger } from '../../src/config/logger.js';
 import { cerrarPool, consultar } from '../../src/db/index.js';
 import { cerrarRedis } from '../../src/db/redis.js';
+import { correosEnviados, limpiarCorreos } from '../../src/services/correo.service.js';
 import { crearPanel, sedePrincipal } from '../apoyo/panel.js';
+import { limpiarContadoresDeIntentos } from '../apoyo/limite.js';
 import { emitirTokenObservacion } from '../../src/services/observacionesProclama.service.js';
 
 function crearCaptura() {
@@ -146,5 +148,45 @@ describe('ocultamiento de datos sensibles en logs (PAR-160.2)', () => {
     const texto = captura.crudo.join('\n');
     expect(texto).not.toContain(correo);
     expect(texto).not.toContain('71239876');
+  });
+
+  it('no registra correo, enlace, token ni contraseña nueva al recuperar la contraseña', async () => {
+    await limpiarContadoresDeIntentos();
+    limpiarCorreos();
+    const usuario = await panel.conSesion('recuperar-log', {
+      rol: 'SECRETARIA',
+      sede: sede.slug,
+    });
+    captura.crudo.length = 0;
+    captura.lineas.length = 0;
+
+    const solicitud = await request(app)
+      .post('/api/auth/recuperar-contrasena')
+      .send({ correo: usuario.correo });
+    expect(solicitud.status).toBe(202);
+
+    await vi.waitFor(() => {
+      expect(correosEnviados()).toHaveLength(1);
+    });
+
+    const enlace = correosEnviados()[0].texto.match(/https?:\/\/\S+/)?.[0];
+    const token = enlace.split('#token=')[1];
+
+    const validar = await request(app)
+      .post('/api/auth/restablecer-contrasena/validar')
+      .send({ token });
+    expect(validar.status).toBe(200);
+
+    const claveNueva = 'ClaveSecretaLog123!';
+    const restablecer = await request(app)
+      .post('/api/auth/restablecer-contrasena')
+      .send({ token, contrasenaNueva: claveNueva });
+    expect(restablecer.status).toBe(204);
+
+    const texto = captura.crudo.join('\n');
+    expect(texto).not.toContain(usuario.correo);
+    expect(texto).not.toContain(enlace);
+    expect(texto).not.toContain(token);
+    expect(texto).not.toContain(claveNueva);
   });
 });

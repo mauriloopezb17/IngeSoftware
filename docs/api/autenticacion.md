@@ -177,6 +177,57 @@ El usuario cambia su propia contraseña. Requiere sesión.
 
 **Errores:** `400 VALIDACION` (la nueva no cumple las reglas o la actual es incorrecta, con `detalles` en `contrasenaActual`), `401 NO_AUTENTICADO` (sin sesión) y `429 DEMASIADAS_SOLICITUDES` (comparte el límite del login).
 
+### `POST /api/auth/recuperar-contrasena`
+
+Solicita un enlace de un solo uso por correo para elegir una contraseña nueva. No requiere sesión.
+
+**Cuerpo:**
+
+```json
+{
+  "correo": "secretaria@parroquia.test"
+}
+```
+
+**Respuesta `202`:** siempre idéntica, exista o no el correo y esté o no activo el usuario. El correo se envía después de responder si la cuenta existe y está activa.
+
+```json
+{
+  "datos": {
+    "mensaje": "Si el correo está registrado, te enviamos un enlace para elegir una contraseña nueva. Revisa también la carpeta de spam."
+  }
+}
+```
+
+El enlace enviado apunta a `${URL_FRONTEND}/admin/restablecer-contrasena#token=<valor>` y vence a los **30 minutos**.
+
+**Errores:** `400 VALIDACION` (correo faltante o inválido), `429 DEMASIADAS_SOLICITUDES` (más de 3 pedidos por hora por correo o 10 por hora por IP, con `Retry-After`) y `503 SERVICIO_NO_DISPONIBLE` (cuando `CORREO_TRANSPORTE=desactivado`).
+
+### `POST /api/auth/restablecer-contrasena/validar`
+
+Comprueba si un enlace de recuperación sigue vigente sin consumirlo. No requiere sesión.
+
+**Cuerpo:** `{ "token": "<valor>" }`.
+
+**Respuesta `200`:** `{ "datos": { "valido": true } }` o `{ "datos": { "valido": false } }`.
+
+### `POST /api/auth/restablecer-contrasena`
+
+Cambia la contraseña usando el enlace de recuperación, cierra **todas** las sesiones abiertas del usuario, anula otros enlaces de recuperación pendientes, registra el cambio en la bitácora (hash oculto) y envía un correo de confirmación. No requiere sesión.
+
+**Cuerpo:**
+
+```json
+{
+  "token": "<valor>",
+  "contrasenaNueva": "Exaltacion-Obrajes-167"
+}
+```
+
+**Respuesta `204`**, sin cuerpo.
+
+**Errores:** `400 VALIDACION` (contraseña inválida o enlace inválido/vencido/usado con detalle en `token`: `"El enlace no es válido o ya venció. Pide uno nuevo."`), `429 DEMASIADAS_SOLICITUDES` (más de 20 intentos cada 15 minutos por IP, con `Retry-After`).
+
 ## 3. Contraseñas
 
 - Se guardan con **argon2id** (`usuario.hash_contrasena`, RNF-02). Nunca se devuelven ni se registran en los logs.
@@ -188,6 +239,8 @@ El usuario cambia su propia contraseña. Requiere sesión.
 | Endpoint                                                     | Límite                                                                                                                                                   | Al superarlo                                                         |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `POST /api/auth/login` y `POST /api/auth/cambiar-contrasena` | 5 intentos **fallidos** cada 15 minutos por combinación de IP y correo, y 20 intentos fallidos cada 15 minutos por IP. Los intentos exitosos no cuentan. | `429 DEMASIADAS_SOLICITUDES` con `Retry-After` (segundos que faltan) |
+| `POST /api/auth/recuperar-contrasena` | 3 solicitudes por hora por correo (huella) y 10 por hora por IP. | `429 DEMASIADAS_SOLICITUDES` con `Retry-After` |
+| `POST /api/auth/restablecer-contrasena` | 20 intentos cada 15 minutos por IP. | `429 DEMASIADAS_SOLICITUDES` con `Retry-After` |
 
 ```json
 {
