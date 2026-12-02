@@ -36,3 +36,17 @@ export async function iniciarSesionApi({ correo, contrasena }) {
 export async function cerrarSesionApi() {
   await clienteHttp.post('/auth/logout');
 }
+
+export async function solicitarRecuperacionApi({ correo }) {
+  const { datos } = await clienteHttp.post('/auth/recuperar-contrasena', { correo });
+  return datos;
+}
+
+export async function validarTokenRecuperacionApi({ token }) {
+  const { datos } = await clienteHttp.post('/auth/restablecer-contrasena/validar', { token });
+  return datos;
+}
+
+export async function restablecerContrasenaApi({ token, contrasenaNueva }) {
+  await clienteHttp.post('/auth/restablecer-contrasena', { token, contrasenaNueva });
+}

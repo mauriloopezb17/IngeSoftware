@@ -28,9 +28,11 @@ const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Intentos fallidos por correo (en el servidor real, por IP y correo, guardados en Redis).
 const fallosPorCorreo = new Map();
+const tokensRecuperacionUsados = new Set();
 
 export function reiniciarMocksAdmin() {
   fallosPorCorreo.clear();
+  tokensRecuperacionUsados.clear();
   borrarSesionMock();
   reiniciarMultimedia();
   reiniciarPublicaciones();
@@ -108,6 +110,60 @@ export const handlersAdmin = [
   // Idempotente: funciona aunque no haya sesión.
   http.post(api('/auth/logout'), () => {
     borrarSesionMock();
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post(api('/auth/recuperar-contrasena'), async ({ request }) => {
+    const cuerpo = await request.json().catch(() => null);
+    const correo = typeof cuerpo?.correo === 'string' ? cuerpo.correo.trim() : '';
+    if (!correo || correo.length > 120 || !REGEX_CORREO.test(correo)) {
+      return errorDeCampo('correo', 'Debe ser un correo válido.');
+    }
+    return HttpResponse.json(
+      {
+        datos: {
+          mensaje:
+            'Si el correo está registrado, te enviamos un enlace para elegir una contraseña nueva. Revisa también la carpeta de spam.',
+        },
+      },
+      { status: 202 },
+    );
+  }),
+
+  http.post(api('/auth/restablecer-contrasena/validar'), async ({ request }) => {
+    const cuerpo = await request.json().catch(() => null);
+    const token = typeof cuerpo?.token === 'string' ? cuerpo.token.trim() : '';
+    const valido = Boolean(
+      token && token !== 'token-vencido' && !tokensRecuperacionUsados.has(token),
+    );
+    return HttpResponse.json({ datos: { valido } });
+  }),
+
+  http.post(api('/auth/restablecer-contrasena'), async ({ request }) => {
+    const cuerpo = await request.json().catch(() => null);
+    const token = typeof cuerpo?.token === 'string' ? cuerpo.token.trim() : '';
+    const contrasenaNueva =
+      typeof cuerpo?.contrasenaNueva === 'string' ? cuerpo.contrasenaNueva : '';
+
+    const detalles = [];
+    if (!token) detalles.push({ campo: 'token', mensaje: 'Es obligatorio.' });
+    if (contrasenaNueva.length < 10) {
+      detalles.push({ campo: 'contrasenaNueva', mensaje: 'Debe tener al menos 10 caracteres.' });
+    } else if (contrasenaNueva.length > 200) {
+      detalles.push({
+        campo: 'contrasenaNueva',
+        mensaje: 'Debe tener como máximo 200 caracteres.',
+      });
+    }
+    if (detalles.length) {
+      return error(400, 'VALIDACION', 'Los datos enviados no son válidos.', detalles);
+    }
+
+    if (token === 'token-vencido' || tokensRecuperacionUsados.has(token)) {
+      return errorDeCampo('token', 'El enlace no es válido o ya venció. Pide uno nuevo.');
+    }
+
+    tokensRecuperacionUsados.add(token);
     return new HttpResponse(null, { status: 204 });
   }),
   // ---- Multimedia (docs/api/admin.md §2) ----
