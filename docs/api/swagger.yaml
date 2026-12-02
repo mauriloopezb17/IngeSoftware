@@ -1,0 +1,2973 @@
+# ==============================================================================
+# Contrato OpenAPI 3.1 de la API Parroquial
+# Fuente única de verdad de los endpoints (/api/...).
+#
+# CONVENCIONES DE ESTE DOCUMENTO (OLA-1 §2.2):
+# - Versión OpenAPI: 3.1.0. `servers: [{ url: /api }]`: las rutas van SIN `/api`
+#   (ej. `/admin/usuarios/{id}`), con parámetros de ruta entre `{llaves}`.
+# - Agrupación: cada tag pertenece a un solo grupo en `x-tagGroups` y cada
+#   operación tiene exactamente un tag en `tags`. El orden de `x-tagGroups` y de
+#   sus `tags` define el orden del índice en el visor del panel.
+# - Cada operación declara:
+#   - `operationId` único en camelCase y en español (ej. `listarUsuarios`)
+#   - `summary` (<= 80 caracteres, en el idioma de la secretaría)
+#   - `description` opcional en Markdown simple (párrafos, listas con `-`,
+#     `**negrita**`, `` `código` ``, enlaces `[texto](https://…)` y tablas;
+#     prohibido HTML)
+#   - `tags`: lista con un único tag existente
+#   - `security`: explícito (`[]` si es pública, `[{ cookieSesion: [] }]` si
+#     requiere sesión)
+#   - `x-permisos`: lista de permisos de `backend/src/constantes/permisos.js`
+#     cuando exige autorización adicional (basta con uno de la lista). Si tiene
+#     `security: [{ cookieSesion: [] }]` sin `x-permisos`, basta tener sesión.
+# - Esquemas en `components.schemas`, usando únicamente `$ref` internos
+#   (`#/components/...`). Todo `example` debe ser válido contra su esquema y usar
+#   datos ficticios marcados como "(de ejemplo)".
+# - Códigos de respuesta como texto (`"200"`, `"201"`, `"400"`...).
+#
+# REGLA DE BLOQUES (OLA-1 §2.4):
+# - En `paths` y `components.schemas` cada bloque está delimitado por
+#   `# >>> nombre (dueño) >>>` y `# <<< nombre <<<`.
+# - Edita ÚNICAMENTE dentro del bloque asignado a tu ola/rama. No reordenes ni
+#   reformatees bloques ajenos.
+# ==============================================================================
+
+openapi: 3.1.0
+info:
+  title: API del Portal y Panel Parroquial
+  version: 1.0.0
+  description: |
+    Contrato oficial de la API REST del portal público y del panel de gestión
+    (CMS) parroquial.
+
+    **Convenciones generales:**
+    - Todas las rutas cuelgan del prefijo `/api`.
+    - Las respuestas con cuerpo van envueltas en `{ "datos": ... }` (excepto
+      `GET /salud`, pensado para monitores externos).
+    - Las fechas y horas usan formato ISO 8601 con zona horaria de Bolivia
+      (`America/La_Paz`, `-04:00`), salvo `GET /salud` que responde en UTC.
+    - La autenticación del panel usa una cookie `HttpOnly` llamada
+      `parroquia_sesion` (`SameSite=Lax`, `Path=/api`).
+    - Los errores usan el formato uniforme `{ "error": { "codigo", "mensaje", "detalles" } }`.
+
+servers:
+  - url: /api
+    description: Prefijo base de la API REST
+
+tags:
+  - name: Salud
+    description: Estado operativo de la API y sus dependencias.
+  - name: Catálogos públicos
+    description: Listas globales de categorías disponibles sin sesión.
+  - name: Sedes
+    description: Sedes activas, jerarquía parroquial y configuración pública.
+  - name: Búsqueda
+    description: Búsqueda de texto completo sobre el contenido publicado de una sede.
+  - name: Contenido pastoral
+    description: Horarios, servicios, sacramentos, grupos pastorales, videos y páginas públicas.
+  - name: Publicaciones y calendario
+    description: Avisos, noticias, notas de prensa y próximos eventos del portal.
+  - name: Proclamas y boletines
+    description: Proclamas matrimoniales vigentes, historial, observaciones confidenciales y boletines PDF.
+  - name: Sesión
+    description: Inicio y cierre de sesión, consulta de la sesión actual y cambio de contraseña.
+  - name: Recuperación y cuenta
+    description: Recuperación de contraseña, verificación en dos pasos y perfil propio.
+  - name: Catálogos del panel
+    description: Catálogos auxiliares para los selectores del panel de gestión.
+  - name: Multimedia
+    description: Subida, biblioteca y eliminación de imágenes, videos y documentos PDF.
+  - name: Publicaciones
+    description: Gestión y flujo editorial de avisos, noticias y notas de prensa.
+  - name: Eventos
+    description: Gestión del calendario parroquial y su detalle.
+  - name: Horarios
+    description: Gestión de horarios de misas, confesiones, adoración y secretaría.
+  - name: Servicios
+    description: Gestión de servicios, sacramentos y preguntas frecuentes.
+  - name: Grupos pastorales
+    description: Gestión de grupos pastorales y su contenido asignado.
+  - name: Videos
+    description: Gestión de videos institucionales de YouTube.
+  - name: Sedes (panel)
+    description: Administración de sedes, configuración visual y redes sociales.
+  - name: Proclamas (panel)
+    description: Gestión de proclamas matrimoniales y lectura de observaciones confidenciales.
+  - name: Boletines
+    description: Publicación y gestión de boletines parroquiales en PDF.
+  - name: Páginas
+    description: Gestión de páginas institucionales y sus bloques de contenido.
+  - name: Bitácora
+    description: Consulta y exportación de la bitácora de cambios del panel.
+  - name: Usuarios
+    description: Administración de cuentas de usuario y asignación de roles.
+  - name: Documentación
+    description: Contrato OpenAPI 3.1 disponible exclusivamente para el Administrador.
+
+x-tagGroups:
+  - name: Portal público
+    tags:
+      - Salud
+      - Catálogos públicos
+      - Sedes
+      - Búsqueda
+      - Contenido pastoral
+      - Publicaciones y calendario
+      - Proclamas y boletines
+  - name: Sesión y cuenta
+    tags:
+      - Sesión
+      - Recuperación y cuenta
+  - name: Panel de gestión
+    tags:
+      - Catálogos del panel
+      - Multimedia
+      - Publicaciones
+      - Eventos
+      - Horarios
+      - Servicios
+      - Grupos pastorales
+      - Videos
+      - Sedes (panel)
+      - Proclamas (panel)
+      - Boletines
+      - Páginas
+      - Bitácora
+      - Usuarios
+  - name: Documentación
+    tags:
+      - Documentación
+
+paths:
+  # >>> portal (dueño: A) >>>
+  /salud:
+    get:
+      operationId: consultarSalud
+      summary: Consultar estado de la API y base de datos
+      description: |
+        Devuelve el estado general del servicio y de la conexión a PostgreSQL.
+        No utiliza el envoltorio `datos` porque lo consultan monitores externos.
+      tags:
+        - Salud
+      security: []
+      responses:
+        "200":
+          description: La API y PostgreSQL responden correctamente.
+          headers:
+            Cache-Control:
+              description: Desactiva la caché en respuestas de monitoreo.
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EstadoSalud"
+              example:
+                estado: ok
+                servicio: api-parroquia
+                fecha: "2026-11-12T15:04:12.381Z"
+                dependencias:
+                  baseDatos: ok
+        "503":
+          description: La API está en línea pero PostgreSQL no respondió a tiempo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EstadoSalud"
+              example:
+                estado: degradado
+                servicio: api-parroquia
+                fecha: "2026-11-12T15:04:12.381Z"
+                dependencias:
+                  baseDatos: error
+
+  /categorias:
+    get:
+      operationId: listarCategoriasPublicas
+      summary: Listar categorías de publicaciones
+      description: Catálogo global de categorías de noticias y avisos, ordenado por nombre.
+      tags:
+        - Catálogos públicos
+      security: []
+      responses:
+        "200":
+          description: Lista de categorías de publicaciones.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CategoriaPublicacion"
+              example:
+                datos:
+                  - id: 1
+                    nombre: Sacramentos (de ejemplo)
+                    slug: sacramentos
+                  - id: 2
+                    nombre: Comunidad (de ejemplo)
+                    slug: comunidad
+
+  /categorias-evento:
+    get:
+      operationId: listarCategoriasEventoPublicas
+      summary: Listar categorías de eventos
+      description: Catálogo global de categorías del calendario parroquial con su color hexadecimal.
+      tags:
+        - Catálogos públicos
+      security: []
+      responses:
+        "200":
+          description: Lista de categorías de eventos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CategoriaEvento"
+              example:
+                datos:
+                  - id: 1
+                    nombre: Liturgia (de ejemplo)
+                    colorHex: "#E2AD11"
+                  - id: 2
+                    nombre: Solemnidad (de ejemplo)
+                    colorHex: "#9E1B22"
+
+  /sedes:
+    get:
+      operationId: listarSedesPublicas
+      summary: Listar sedes activas
+      description: Devuelve todas las sedes activas ordenadas por tipo (parroquias primero) e identificador.
+      tags:
+        - Sedes
+      security: []
+      responses:
+        "200":
+          description: Lista de sedes activas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SedeResumen"
+              example:
+                datos:
+                  - id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                    tipo:
+                      codigo: PARROQUIA
+                      nombre: Parroquia
+                    sedePadre: null
+                    direccion: Av. Principal N.º 100 (de ejemplo)
+                    imagenPortada:
+                      id: 1
+                      url: /media/ejemplo/portada.webp
+                      textoAlternativo: Fachada de la parroquia de ejemplo
+                      ancho: 1600
+                      alto: 900
+                      variantes: []
+                    enlaceComoLlegar: https://www.google.com/maps/dir/?api=1&destination=-16.500000%2C-68.150000
+
+  /sedes/arbol:
+    get:
+      operationId: obtenerArbolSedesPublicas
+      summary: Obtener árbol jerárquico de sedes
+      description: Devuelve las sedes activas organizadas en parroquias, capillas y comunidades, más las comunidades pasionistas.
+      tags:
+        - Sedes
+      security: []
+      responses:
+        "200":
+          description: Árbol jerárquico de sedes activas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ArbolSedes"
+              example:
+                datos:
+                  parroquias:
+                    - id: 1
+                      nombre: Parroquia Central (de ejemplo)
+                      slug: parroquia-central
+                      tipo:
+                        codigo: PARROQUIA
+                        nombre: Parroquia
+                      sedePadre: null
+                      direccion: Av. Principal N.º 100 (de ejemplo)
+                      imagenPortada: null
+                      enlaceComoLlegar: null
+                      capillas:
+                        - id: 3
+                          nombre: Capilla San José (de ejemplo)
+                          slug: capilla-san-jose
+                          tipo:
+                            codigo: CAPILLA
+                            nombre: Capilla
+                          sedePadre:
+                            id: 1
+                            nombre: Parroquia Central (de ejemplo)
+                            slug: parroquia-central
+                          direccion: Calle Secundaria N.º 20 (de ejemplo)
+                          imagenPortada: null
+                          enlaceComoLlegar: null
+                          comunidades: []
+                      comunidades: []
+                  comunidadesPasionistas: []
+
+  /sedes/{sede}:
+    get:
+      operationId: obtenerDetalleSedePublica
+      summary: Obtener datos de una sede
+      description: Devuelve los datos institucionales, contacto, ubicación, redes sociales y configuración visual de una sede activa.
+      tags:
+        - Sedes
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+      responses:
+        "200":
+          description: Datos públicos de la sede.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/SedeDetallePublico"
+              example:
+                datos:
+                  id: 1
+                  nombre: Parroquia Central (de ejemplo)
+                  slug: parroquia-central
+                  tipo:
+                    codigo: PARROQUIA
+                    nombre: Parroquia
+                  sedePadre: null
+                  direccion: Av. Principal N.º 100 (de ejemplo)
+                  telefono: "(2) 200 0000"
+                  whatsapp: null
+                  correo: contacto@ejemplo.test
+                  ubicacion:
+                    latitud: -16.5
+                    longitud: -68.15
+                  imagenPortada: null
+                  redesSociales:
+                    - nombre: Facebook
+                      icono: facebook
+                      url: https://www.facebook.com/ejemplo
+                  configuracion:
+                    colorPrimario: "#231F20"
+                    colorAcento: "#E2AD11"
+                    textoBarraSuperior: Misas de ejemplo · 07:00 y 19:00
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/buscar:
+    get:
+      operationId: buscarEnSede
+      summary: Buscar contenido publicado en una sede
+      description: |
+        Búsqueda de texto completo en español sobre noticias, notas de prensa, eventos,
+        servicios, grupos pastorales, boletines y páginas publicadas.
+        Límite de **30 búsquedas por minuto** por IP.
+      tags:
+        - Búsqueda
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - name: q
+          in: query
+          required: true
+          description: Texto a buscar (2 a 100 caracteres, sin caracteres de control).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          example: fiesta patronal
+        - name: tipo
+          in: query
+          required: false
+          description: Tipos separados por comas (`noticia`, `evento`, `sacramento`, `grupo`, `boletin`, `pagina`).
+          schema:
+            type: string
+          example: noticia,evento
+        - name: desde
+          in: query
+          required: false
+          description: Fecha inicial (`AAAA-MM-DD`).
+          schema:
+            type: string
+            format: date
+        - name: hasta
+          in: query
+          required: false
+          description: Fecha final (`AAAA-MM-DD`), igual o posterior a `desde`.
+          schema:
+            type: string
+            format: date
+        - name: orden
+          in: query
+          required: false
+          description: Criterio de ordenamiento.
+          schema:
+            type: string
+            enum: [relevancia, reciente, antiguo]
+            default: relevancia
+        - $ref: "#/components/parameters/Pagina"
+        - name: porPagina
+          in: query
+          required: false
+          description: Cantidad de resultados por página (1 a 30).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+            default: 10
+      responses:
+        "200":
+          description: Resultados paginados con totales por tipo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaBusqueda"
+              example:
+                datos:
+                  - tipo: noticia
+                    id: 12
+                    titulo: Fiesta patronal (de ejemplo)
+                    fragmento:
+                      - texto: "Celebración de la "
+                        resaltado: false
+                      - texto: fiesta
+                        resaltado: true
+                      - texto: " parroquial"
+                        resaltado: false
+                    url: /noticias/fiesta-patronal-ejemplo
+                    fecha: "2026-09-14T10:00:00-04:00"
+                    imagen: null
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+                totalesPorTipo:
+                  noticia: 1
+                  evento: 0
+                  sacramento: 0
+                  grupo: 0
+                  boletin: 0
+                  pagina: 0
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+
+  /sedes/{sede}/horarios:
+    get:
+      operationId: listarHorariosPublicos
+      summary: Listar horarios agrupados por tipo
+      description: Devuelve los horarios activos de la sede agrupados por tipo de horario y por días con los mismos horarios.
+      tags:
+        - Contenido pastoral
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - name: tipo
+          in: query
+          required: false
+          description: Ids de tipo de horario separados por comas (ej. `1,2`).
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [tipo]
+            default: tipo
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+      responses:
+        "200":
+          description: Lista paginada de grupos de horarios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GrupoHorarioPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - tipo:
+                      id: 1
+                      nombre: Santa Misa
+                    filas:
+                      - dias: [1, 2, 3, 4, 5]
+                        etiqueta: Lunes a viernes
+                        horarios:
+                          - horaInicio: "07:00"
+                            horaFin: null
+                            descripcion: null
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/servicios:
+    get:
+      operationId: listarServiciosPublicos
+      summary: Listar servicios y sacramentos visibles
+      description: Devuelve la lista paginada de servicios y sacramentos visibles de la sede.
+      tags:
+        - Contenido pastoral
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [orden, -orden, nombre, -nombre]
+            default: orden
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+      responses:
+        "200":
+          description: Lista paginada de servicios y sacramentos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ServicioResumenPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    slug: bautismo
+                    nombre: Bautismo (de ejemplo)
+                    descripcionCorta: Requisitos y preparación de ejemplo.
+                    icono: droplet
+                    orden: 1
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/servicios/{slug}:
+    get:
+      operationId: obtenerDetalleServicioPublico
+      summary: Obtener detalle de un servicio o sacramento
+      description: Devuelve los requisitos, galería, detalle enriquecido y preguntas frecuentes activas de un servicio visible.
+      tags:
+        - Contenido pastoral
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/SlugRuta"
+      responses:
+        "200":
+          description: Detalle completo del servicio.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ServicioDetallePublico"
+              example:
+                datos:
+                  id: 1
+                  slug: bautismo
+                  nombre: Bautismo (de ejemplo)
+                  descripcionCorta: Requisitos y preparación de ejemplo.
+                  icono: droplet
+                  orden: 1
+                  imagen: null
+                  contenido:
+                    datos:
+                      - etiqueta: Charla preparatoria
+                        valor: Primer sábado de cada mes (de ejemplo)
+                  galeria: []
+                  detalle: null
+                  preguntasFrecuentes:
+                    - id: 1
+                      pregunta: ¿Qué requisitos necesito? (de ejemplo)
+                      respuesta: Certificado de nacimiento y documentos de los padrinos (de ejemplo).
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/servicios/{slug}/noticias:
+    get:
+      operationId: listarNoticiasDeServicioPublico
+      summary: Listar noticias relacionadas con un servicio
+      description: Devuelve las noticias y notas de prensa publicadas y vigentes asociadas a un servicio visible.
+      tags:
+        - Contenido pastoral
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/SlugRuta"
+        - $ref: "#/components/parameters/Pagina"
+        - name: porPagina
+          in: query
+          required: false
+          description: Cantidad de noticias por página (1 a 12).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+            default: 10
+      responses:
+        "200":
+          description: Lista paginada de noticias relacionadas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PublicacionResumenPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos: []
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 0
+                  totalPaginas: 0
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/grupos-pastorales:
+    get:
+      operationId: listarGruposPastoralesPublicos
+      summary: Listar grupos pastorales visibles
+      description: Devuelve la lista paginada de grupos y movimientos pastorales visibles de la sede.
+      tags:
+        - Contenido pastoral
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [orden, -orden, nombre, -nombre]
+            default: orden
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+      responses:
+        "200":
+          description: Lista paginada de grupos pastorales.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GrupoPastoralResumenPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    slug: grupo-ejemplo
+                    nombre: Grupo pastoral de ejemplo
+                    descripcion: Descripción de ejemplo
+                    horarioReunion: Sábados · 10:00
+                    responsable: Responsable de ejemplo
+                    whatsapp: null
+                    correo: null
+                    icono: users
+                    imagen: null
+                    tieneDetalle: false
+                    orden: 1
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/grupos-pastorales/{slug}:
+    get:
+      operationId: obtenerDetalleGrupoPastoralPublico
+      summary: Obtener detalle de un grupo pastoral
+      description: Devuelve la información completa, galería hidratada y contenido enriquecido de un grupo pastoral visible.
+      tags:
+        - Contenido pastoral
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/SlugRuta"
+      responses:
+        "200":
+          description: Detalle completo del grupo pastoral.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/GrupoPastoralDetallePublico"
+              example:
+                datos:
+                  id: 1
+                  slug: grupo-ejemplo
+                  nombre: Grupo pastoral de ejemplo
+                  descripcion: Descripción de ejemplo
+                  horarioReunion: Sábados · 10:00
+                  responsable: Responsable de ejemplo
+                  whatsapp: null
+                  correo: null
+                  icono: users
+                  imagen: null
+                  tieneDetalle: false
+                  orden: 1
+                  galeria: []
+                  detalle: null
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/grupos-pastorales/{slug}/noticias:
+    get:
+      operationId: listarNoticiasDeGrupoPastoralPublico
+      summary: Listar noticias relacionadas con un grupo pastoral
+      description: Devuelve las noticias y notas de prensa publicadas y vigentes asociadas a un grupo pastoral visible.
+      tags:
+        - Contenido pastoral
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/SlugRuta"
+        - $ref: "#/components/parameters/Pagina"
+        - name: porPagina
+          in: query
+          required: false
+          description: Cantidad de noticias por página (1 a 12).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+            default: 10
+      responses:
+        "200":
+          description: Lista paginada de noticias relacionadas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PublicacionResumenPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos: []
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 0
+                  totalPaginas: 0
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/videos:
+    get:
+      operationId: listarVideosPublicos
+      summary: Listar videos publicados de la sede
+      description: Devuelve los videos de YouTube de la sede, ordenados por destacados y orden configurado.
+      tags:
+        - Contenido pastoral
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - name: destacado
+          in: query
+          required: false
+          description: Filtra por videos destacados (`true` o `false`).
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [orden, -orden, fechaPublicacion, -fechaPublicacion, titulo, -titulo]
+            default: orden
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+      responses:
+        "200":
+          description: Lista paginada de videos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/VideoPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    titulo: Video institucional (de ejemplo)
+                    descripcion: Descripción de ejemplo
+                    youtubeVideoId: dQw4w9WgXcQ
+                    urlVideo: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+                    urlInsercion: https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ
+                    urlMiniatura: https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg
+                    duracionSegundos: 120
+                    destacado: true
+                    orden: 1
+                    fechaPublicacion: "2026-10-15"
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/paginas:
+    get:
+      operationId: listarPaginasPublicas
+      summary: Listar páginas visibles en el menú
+      description: Devuelve las páginas publicadas marcadas para mostrarse en la navegación de la sede.
+      tags:
+        - Contenido pastoral
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+      responses:
+        "200":
+          description: Lista de páginas del menú.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PaginaMenuPublica"
+              example:
+                datos:
+                  - id: 2
+                    slug: nosotros
+                    titulo: Quiénes somos (de ejemplo)
+                    paginaPadreId: null
+                    ordenMenu: 1
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/paginas/{slug}:
+    get:
+      operationId: obtenerDetallePaginaPublica
+      summary: Obtener una página publicada con sus bloques
+      description: Devuelve una página publicada junto con sus bloques visibles ordenados.
+      tags:
+        - Contenido pastoral
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/SlugRuta"
+      responses:
+        "200":
+          description: Detalle de la página con sus bloques.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PaginaDetallePublica"
+              example:
+                datos:
+                  id: 2
+                  slug: nosotros
+                  titulo: Quiénes somos (de ejemplo)
+                  descripcionSeo: null
+                  paginaPadre: null
+                  fechaActualizacion: null
+                  bloques:
+                    - id: 1
+                      tipo: cita
+                      orden: 1
+                      contenido:
+                        texto: Texto de ejemplo para la página.
+                        autor: Autor de ejemplo
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/publicaciones:
+    get:
+      operationId: listarPublicacionesPublicas
+      summary: Listar avisos, noticias y notas de prensa
+      description: Devuelve publicaciones en estado `PUBLICADO` y vigentes en la fecha actual.
+      tags:
+        - Publicaciones y calendario
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - name: tipo
+          in: query
+          required: false
+          description: Tipos separados por comas (`AVISO`, `NOTICIA`, `NOTA_DE_PRENSA`).
+          schema:
+            type: string
+        - name: categoria
+          in: query
+          required: false
+          description: Slug de la categoría.
+          schema:
+            type: string
+        - name: destacada
+          in: query
+          required: false
+          description: Filtra por publicaciones destacadas (`true` o `false`).
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: buscar
+          in: query
+          required: false
+          description: Búsqueda en título y resumen (2 a 100 caracteres).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [fechaPublicacion, -fechaPublicacion]
+            default: -fechaPublicacion
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+      responses:
+        "200":
+          description: Lista paginada de publicaciones vigentes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PublicacionResumenPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    tipo:
+                      codigo: NOTICIA
+                      nombre: Noticia
+                    titulo: Noticia parroquial de ejemplo
+                    slug: noticia-parroquial-de-ejemplo
+                    resumen: Resumen de ejemplo de la publicación.
+                    categoria:
+                      id: 1
+                      nombre: Comunidad (de ejemplo)
+                      slug: comunidad
+                    imagenPortada: null
+                    urlExterna: null
+                    abrirEnlaceDirecto: false
+                    destacada: false
+                    fechaPublicacion: "2026-10-18T12:00:00-04:00"
+                    fechaExpiracion: null
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/publicaciones/{slug}:
+    get:
+      operationId: obtenerDetallePublicacionPublica
+      summary: Obtener detalle de una publicación
+      description: Devuelve una publicación publicada y vigente con su contenido BlockNote y relaciones visibles.
+      tags:
+        - Publicaciones y calendario
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/SlugRuta"
+      responses:
+        "200":
+          description: Detalle completo de la publicación.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePublico"
+              example:
+                datos:
+                  id: 1
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  titulo: Noticia parroquial de ejemplo
+                  slug: noticia-parroquial-de-ejemplo
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: "2026-10-18T12:00:00-04:00"
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/eventos:
+    get:
+      operationId: listarEventosPublicos
+      summary: Listar próximos eventos del calendario
+      description: Devuelve los eventos publicados que aún no han terminado, ordenados cronológicamente.
+      tags:
+        - Publicaciones y calendario
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - name: desde
+          in: query
+          required: false
+          description: Primer día del rango (`AAAA-MM-DD`). Si es anterior a hoy, se usa hoy.
+          schema:
+            type: string
+            format: date
+        - name: hasta
+          in: query
+          required: false
+          description: Último día del rango (`AAAA-MM-DD`), igual o posterior a `desde`.
+          schema:
+            type: string
+            format: date
+        - name: categoria
+          in: query
+          required: false
+          description: Ids de categoría de evento separados por comas.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [fechaInicio, -fechaInicio]
+            default: fechaInicio
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+      responses:
+        "200":
+          description: Lista paginada de eventos próximos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EventoResumenPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    titulo: Encuentro comunitario (de ejemplo)
+                    descripcion: null
+                    lugar: Templo parroquial (de ejemplo)
+                    fechaInicio: "2026-11-18T19:00:00-04:00"
+                    fechaFin: null
+                    todoElDia: false
+                    categoria:
+                      id: 1
+                      nombre: Liturgia (de ejemplo)
+                      colorHex: "#E2AD11"
+                    imagen: null
+                    tieneDetalle: false
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/eventos/{id}:
+    get:
+      operationId: obtenerDetalleEventoPublico
+      summary: Obtener detalle de un evento publicado
+      description: Devuelve el detalle completo de un evento en estado `PUBLICADO`, aunque su fecha ya haya pasado.
+      tags:
+        - Publicaciones y calendario
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle completo del evento.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/EventoDetallePublico"
+              example:
+                datos:
+                  id: 1
+                  titulo: Encuentro comunitario (de ejemplo)
+                  descripcion: Descripción de ejemplo
+                  lugar: Templo parroquial (de ejemplo)
+                  fechaInicio: "2026-11-18T19:00:00-04:00"
+                  fechaFin: null
+                  todoElDia: false
+                  categoria:
+                    id: 1
+                    nombre: Liturgia (de ejemplo)
+                    colorHex: "#E2AD11"
+                  imagen: null
+                  tieneDetalle: true
+                  detalle:
+                    contenido: null
+                    direccion: Av. Principal N.º 100 (de ejemplo)
+                    enlaceMapa: null
+                    programa:
+                      - hora: "19:00"
+                        actividad: Actividad de ejemplo
+                    responsable: null
+                    enlaces: []
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/proclamas:
+    get:
+      operationId: listarProclamasVigentesPublicas
+      summary: Listar proclamas matrimoniales vigentes
+      description: Devuelve las proclamas con al menos una publicación alcanzada cuya fecha de matrimonio aún no pasó.
+      tags:
+        - Proclamas y boletines
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - name: anio
+          in: query
+          required: false
+          description: Año de la fecha de matrimonio.
+          schema:
+            type: integer
+            minimum: 1900
+            maximum: 2100
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [fechaMatrimonio, -fechaMatrimonio]
+            default: fechaMatrimonio
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+      responses:
+        "200":
+          description: Lista paginada de proclamas vigentes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ProclamaResumenPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    contrayente1: Juan Pérez (de ejemplo)
+                    contrayente2: María López (de ejemplo)
+                    fechaMatrimonio: "2026-12-05T12:00:00-04:00"
+                    numeroProclama: 1
+                    publicaciones:
+                      - numero: 1
+                        fecha: "2026-11-08"
+                    tieneDetalle: false
+                    imagen: null
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/proclamas/historial:
+    get:
+      operationId: listarHistorialProclamasPublicas
+      summary: Listar historial de proclamas matrimoniales
+      description: Devuelve todas las proclamas que tuvieron al menos una publicación, incluidas las ya celebradas.
+      tags:
+        - Proclamas y boletines
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - name: anio
+          in: query
+          required: false
+          description: Año de la fecha de matrimonio.
+          schema:
+            type: integer
+            minimum: 1900
+            maximum: 2100
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+      responses:
+        "200":
+          description: Lista paginada del historial de proclamas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ProclamaResumenPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos: []
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 0
+                  totalPaginas: 0
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/proclamas/{id}:
+    get:
+      operationId: obtenerDetalleProclamaPublica
+      summary: Obtener detalle de una proclama matrimonial
+      description: Devuelve el detalle, galería y estado de recepción de observaciones de una proclama visible.
+      tags:
+        - Proclamas y boletines
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle de la proclama.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ProclamaDetallePublico"
+              example:
+                datos:
+                  id: 1
+                  contrayente1: Juan Pérez (de ejemplo)
+                  contrayente2: María López (de ejemplo)
+                  fechaMatrimonio: "2026-12-05T12:00:00-04:00"
+                  numeroProclama: 1
+                  publicaciones:
+                    - numero: 1
+                      fecha: "2026-11-08"
+                  tieneDetalle: false
+                  imagen: null
+                  aceptaObservaciones: true
+                  galeria: []
+                  detalle: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/proclamas/{id}/observaciones/verificacion:
+    get:
+      operationId: emitirVerificacionObservacionProclama
+      summary: Obtener token temporal para enviar una observación
+      description: Emite un token HMAC de un formulario temporal antes de enviar una observación confidencial sobre una proclama.
+      tags:
+        - Proclamas y boletines
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Token de verificación temporal emitido.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: object
+                    required: [token]
+                    properties:
+                      token:
+                        type: string
+              example:
+                datos:
+                  token: 1.1764200000000.firmaDeEjemplo
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /sedes/{sede}/proclamas/{id}/observaciones:
+    post:
+      operationId: crearObservacionProclamaPublica
+      summary: Enviar observación confidencial sobre una proclama
+      description: |
+        Registra una observación confidencial visible únicamente para el párroco.
+        Requiere al menos `correo` o `telefono` y el token de verificación temporal.
+        Límite de **5 envíos por hora** por IP.
+      tags:
+        - Proclamas y boletines
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoObservacionProclama"
+            example:
+              nombreCompleto: Persona de ejemplo
+              correo: observacion@ejemplo.test
+              telefono: "+591 70000000"
+              mensaje: Deseo comunicar una observación de ejemplo sobre esta proclama.
+              sitioWeb: ""
+              verificacion: 1.1764200000000.firmaDeEjemplo
+      responses:
+        "201":
+          description: Observación recibida correctamente.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: object
+                    required: [recibido]
+                    properties:
+                      recibido:
+                        type: boolean
+              example:
+                datos:
+                  recibido: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+
+  /sedes/{sede}/boletines:
+    get:
+      operationId: listarBoletinesPublicos
+      summary: Listar boletines parroquiales en PDF
+      description: Devuelve los boletines publicados de la sede, ordenados del más reciente al más antiguo.
+      tags:
+        - Proclamas y boletines
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/SedeRuta"
+        - name: anio
+          in: query
+          required: false
+          description: Año del periodo del boletín.
+          schema:
+            type: integer
+            minimum: 1900
+            maximum: 2100
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+      responses:
+        "200":
+          description: Lista paginada de boletines.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BoletinPublico"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    titulo: Boletín parroquial (de ejemplo)
+                    periodo: "2026-10-01"
+                    fechaPublicacion: "2026-10-03T10:00:00-04:00"
+                    archivo:
+                      id: 7
+                      url: /media/ejemplo/boletin.pdf
+                      nombreOriginal: boletin-ejemplo.pdf
+                      tipoMime: application/pdf
+                      tamanoBytes: 1048576
+                    portada: null
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+  # <<< portal <<<
+
+  # >>> sesion (dueño: A) >>>
+  /auth/login:
+    post:
+      operationId: iniciarSesion
+      summary: Iniciar sesión en el panel
+      description: |
+        Autentica a un usuario del panel y emite la cookie `HttpOnly` `parroquia_sesion`
+        con un JWT firmado (`HS256`).
+
+        **Límite de intentos:** 5 intentos fallidos cada 15 minutos por IP y correo,
+        y 20 intentos fallidos cada 15 minutos por IP. Los intentos exitosos no reinician
+        la ventana.
+      tags:
+        - Sesión
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoLogin"
+            example:
+              correo: usuario@ejemplo.test
+              contrasena: ContrasenaDeEjemplo2026!
+      responses:
+        "200":
+          description: Sesión iniciada. Devuelve los datos del usuario y emite `Set-Cookie`.
+          headers:
+            Set-Cookie:
+              description: Cookie `parroquia_sesion` con `HttpOnly`, `SameSite=Lax` y `Path=/api`.
+              schema:
+                type: string
+                example: parroquia_sesion=<jwt>; Path=/api; HttpOnly; SameSite=Lax; Max-Age=28800
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioSesion"
+              example:
+                datos:
+                  id: 3
+                  nombreCompleto: Usuario de ejemplo
+                  correo: usuario@ejemplo.test
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  permisos:
+                    - avisos.gestionar
+                    - eventos.gestionar
+                  fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
+                  sesionExpiraEn: "2026-11-12T16:31:05-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+
+  /auth/logout:
+    post:
+      operationId: cerrarSesion
+      summary: Cerrar sesión del panel
+      description: Borra la cookie `parroquia_sesion` (`Max-Age=0`). Es idempotente aunque no exista sesión.
+      tags:
+        - Sesión
+      security: []
+      responses:
+        "204":
+          description: Sesión cerrada correctamente.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /auth/yo:
+    get:
+      operationId: obtenerUsuarioActual
+      summary: Consultar usuario de la sesión actual
+      description: Devuelve los datos del usuario autenticado, su sede, rol y lista de permisos vigentes.
+      tags:
+        - Sesión
+      security:
+        - cookieSesion: []
+      responses:
+        "200":
+          description: Datos de la sesión actual.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioSesion"
+              example:
+                datos:
+                  id: 1
+                  nombreCompleto: Administrador de ejemplo
+                  correo: admin@ejemplo.test
+                  rol:
+                    codigo: ADMINISTRADOR
+                    nombre: Administrador
+                  sede: null
+                  permisos:
+                    - usuarios.gestionar
+                    - documentacion.ver
+                  fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
+                  sesionExpiraEn: "2026-11-12T16:31:05-04:00"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+
+  /auth/cambiar-contrasena:
+    post:
+      operationId: cambiarContrasenaPropia
+      summary: Cambiar la contraseña de la cuenta actual
+      description: |
+        Permite al usuario autenticado cambiar su propia contraseña.
+        Comparte el límite de intentos fallidos del inicio de sesión.
+      tags:
+        - Sesión
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCambiarContrasena"
+            example:
+              contrasenaActual: ContrasenaActualDeEjemplo2026!
+              contrasenaNueva: ContrasenaNuevaDeEjemplo2026!
+      responses:
+        "204":
+          description: Contraseña actualizada correctamente.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+  # <<< sesion <<<
+
+  # >>> sesion-recuperacion (dueño: B) >>>
+  # (vacío: lo completa B tras fusionarse A)
+  # <<< sesion-recuperacion <<<
+
+  # >>> sesion-cuenta (dueño: C) >>>
+  # (vacío: lo completa C tras fusionarse A)
+  # <<< sesion-cuenta <<<
+
+  # >>> panel-contenido (dueño: A) >>>
+  # (vacío: lo completa A en la ola 2)
+  # <<< panel-contenido <<<
+
+  # >>> panel-administracion (dueño: D) >>>
+  # (vacío: lo completa D en la ola 2)
+  # <<< panel-administracion <<<
+
+  # >>> panel-usuarios (dueño: C) >>>
+  # (vacío: lo completa C)
+  # <<< panel-usuarios <<<
+
+  # >>> documentacion (dueño: A) >>>
+  /admin/documentacion:
+    get:
+      operationId: obtenerDocumentacionApi
+      summary: Obtener la especificación OpenAPI de la API
+      description: |
+        Devuelve el contrato OpenAPI 3.1 completo convertido a JSON.
+        Disponible únicamente para el rol **Administrador**.
+      tags:
+        - Documentación
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - documentacion.ver
+      responses:
+        "200":
+          description: Documento OpenAPI 3.1 completo envuelto en `datos`.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-cache
+            ETag:
+              schema:
+                type: string
+                example: '"a1b2c3d4e5f6"'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaDocumentacionApi"
+              example:
+                datos:
+                  openapi: 3.1.0
+                  info:
+                    title: API del Portal y Panel Parroquial
+                    version: 1.0.0
+                  paths: {}
+        "304":
+          description: El documento no cambió respecto al `ETag` enviado en `If-None-Match`.
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /admin/documentacion/swagger.yaml:
+    get:
+      operationId: descargarSwaggerYaml
+      summary: Descargar el archivo swagger.yaml original
+      description: |
+        Descarga el archivo fuente `swagger.yaml` tal como está en el servidor.
+        Disponible únicamente para el rol **Administrador**.
+      tags:
+        - Documentación
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - documentacion.ver
+      responses:
+        "200":
+          description: Archivo YAML descargable.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="swagger.yaml"
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-cache
+            ETag:
+              schema:
+                type: string
+                example: '"a1b2c3d4e5f6"'
+          content:
+            application/yaml:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+  # <<< documentacion <<<
+
+components:
+  securitySchemes:
+    cookieSesion:
+      type: apiKey
+      in: cookie
+      name: parroquia_sesion
+      description: Token JWT firmado en cookie `HttpOnly` (`SameSite=Lax`, `Path=/api`).
+
+  parameters:
+    SedeRuta:
+      name: sede
+      in: path
+      required: true
+      description: Slug identificador de la sede activa.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      example: parroquia-central
+    IdRuta:
+      name: id
+      in: path
+      required: true
+      description: Identificador numérico del recurso.
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+    SlugRuta:
+      name: slug
+      in: path
+      required: true
+      description: Slug único del recurso dentro de la sede.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      example: ejemplo-recurso
+    Pagina:
+      name: pagina
+      in: query
+      required: false
+      description: Número de página (desde 1).
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PorPagina:
+      name: porPagina
+      in: query
+      required: false
+      description: Cantidad de elementos por página (1 a 50).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 10
+    PorPagina100:
+      name: porPagina
+      in: query
+      required: false
+      description: Cantidad de elementos por página (1 a 100).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+    Buscar:
+      name: buscar
+      in: query
+      required: false
+      description: Texto de búsqueda (1 a 100 caracteres).
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+    Orden:
+      name: orden
+      in: query
+      required: false
+      description: Campo de ordenamiento (prefijo `-` para descendente).
+      schema:
+        type: string
+
+  responses:
+    ErrorValidacion:
+      description: Error de validación en parámetros, query o cuerpo de la petición.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              codigo: VALIDACION
+              mensaje: Los datos enviados no son válidos.
+              detalles:
+                - campo: correo
+                  mensaje: Debe ser un correo válido.
+    NoAutenticado:
+      description: No hay sesión activa, el token expiró o las credenciales son incorrectas.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              codigo: NO_AUTENTICADO
+              mensaje: Tu sesión expiró. Vuelve a iniciar sesión.
+              detalles: []
+    SinPermiso:
+      description: El usuario no tiene el permiso requerido o intenta acceder a otra sede.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              codigo: SIN_PERMISO
+              mensaje: No tienes permiso para realizar esta acción.
+              detalles: []
+    NoEncontrado:
+      description: El recurso o la sede solicitada no existe.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              codigo: NO_ENCONTRADO
+              mensaje: El recurso solicitado no existe.
+              detalles: []
+    Conflicto:
+      description: Conflicto con el estado actual o restricción de unicidad.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              codigo: CONFLICTO
+              mensaje: No es posible completar la operación por un conflicto de estado.
+              detalles: []
+    DemasiadasSolicitudes:
+      description: Se superó el límite de peticiones permitido en la ventana de tiempo.
+      headers:
+        Retry-After:
+          description: Segundos que faltan para poder reintentar.
+          schema:
+            type: integer
+            minimum: 1
+          example: 60
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              codigo: DEMASIADAS_SOLICITUDES
+              mensaje: Demasiados intentos fallidos. Vuelve a intentarlo en 1 minuto.
+              detalles: []
+    ServicioNoDisponible:
+      description: Un servicio externo o recurso requerido no está configurado o disponible.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              codigo: SERVICIO_NO_DISPONIBLE
+              mensaje: El servicio no está disponible en este momento.
+              detalles: []
+
+  schemas:
+    ErrorDetalle:
+      type: object
+      required: [campo, mensaje]
+      properties:
+        campo:
+          type: string
+        mensaje:
+          type: string
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [codigo, mensaje, detalles]
+          properties:
+            codigo:
+              type: string
+              enum:
+                - VALIDACION
+                - NO_AUTENTICADO
+                - SIN_PERMISO
+                - NO_ENCONTRADO
+                - CONFLICTO
+                - ARCHIVO_DEMASIADO_GRANDE
+                - TIPO_NO_PERMITIDO
+                - DEMASIADOS_REGISTROS
+                - DEMASIADAS_SOLICITUDES
+                - ERROR_INTERNO
+                - SERVICIO_NO_DISPONIBLE
+            mensaje:
+              type: string
+            detalles:
+              type: array
+              items:
+                $ref: "#/components/schemas/ErrorDetalle"
+
+    Paginacion:
+      type: object
+      required: [pagina, porPagina, total, totalPaginas]
+      properties:
+        pagina:
+          type: integer
+          minimum: 1
+        porPagina:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        totalPaginas:
+          type: integer
+          minimum: 0
+
+    Enumeracion:
+      type: object
+      required: [codigo, nombre]
+      properties:
+        codigo:
+          type: string
+        nombre:
+          type: string
+
+    CatalogoSimple:
+      type: object
+      required: [id, nombre]
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+
+    CategoriaPublicacion:
+      type: object
+      required: [id, nombre, slug]
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        slug:
+          type: string
+
+    CategoriaEvento:
+      type: object
+      required: [id, nombre, colorHex]
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        colorHex:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+
+    VarianteImagen:
+      type: object
+      required: [ancho, url]
+      properties:
+        ancho:
+          type: integer
+        url:
+          type: string
+
+    ImagenResumida:
+      type: object
+      required: [id, url, textoAlternativo, ancho, alto, variantes]
+      properties:
+        id:
+          type: [integer, "null"]
+        url:
+          type: string
+        textoAlternativo:
+          type: [string, "null"]
+        ancho:
+          type: [integer, "null"]
+        alto:
+          type: [integer, "null"]
+        variantes:
+          type: array
+          items:
+            $ref: "#/components/schemas/VarianteImagen"
+        tipoMime:
+          type: string
+
+    ArchivoAdjunto:
+      type: object
+      required: [id, url, nombreOriginal, tipoMime, tamanoBytes]
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+        nombreOriginal:
+          type: string
+        tipoMime:
+          type: string
+        tamanoBytes:
+          type: integer
+
+    SedePadreResumida:
+      type: object
+      required: [id, nombre, slug]
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        slug:
+          type: string
+
+    SedeResumen:
+      type: object
+      required: [id, nombre, slug, tipo, sedePadre, direccion, imagenPortada, enlaceComoLlegar]
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        slug:
+          type: string
+        tipo:
+          $ref: "#/components/schemas/Enumeracion"
+        sedePadre:
+          oneOf:
+            - $ref: "#/components/schemas/SedePadreResumida"
+            - type: "null"
+        direccion:
+          type: [string, "null"]
+        imagenPortada:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        enlaceComoLlegar:
+          type: [string, "null"]
+
+    # >>> portal (dueño: A) >>>
+    EstadoSalud:
+      type: object
+      required: [estado, servicio, fecha, dependencias]
+      properties:
+        estado:
+          type: string
+          enum: [ok, degradado]
+        servicio:
+          type: string
+        fecha:
+          type: string
+          format: date-time
+        dependencias:
+          type: object
+          required: [baseDatos]
+          properties:
+            baseDatos:
+              type: string
+              enum: [ok, error]
+
+    NodoCapillaArbol:
+      allOf:
+        - $ref: "#/components/schemas/SedeResumen"
+        - type: object
+          required: [comunidades]
+          properties:
+            comunidades:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedeResumen"
+
+    NodoParroquiaArbol:
+      allOf:
+        - $ref: "#/components/schemas/SedeResumen"
+        - type: object
+          required: [capillas, comunidades]
+          properties:
+            capillas:
+              type: array
+              items:
+                $ref: "#/components/schemas/NodoCapillaArbol"
+            comunidades:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedeResumen"
+
+    ArbolSedes:
+      type: object
+      required: [parroquias, comunidadesPasionistas]
+      properties:
+        parroquias:
+          type: array
+          items:
+            $ref: "#/components/schemas/NodoParroquiaArbol"
+        comunidadesPasionistas:
+          type: array
+          items:
+            $ref: "#/components/schemas/SedeResumen"
+
+    RedSocialPublica:
+      type: object
+      required: [nombre, icono, url]
+      properties:
+        nombre:
+          type: string
+        icono:
+          type: string
+        url:
+          type: string
+
+    SedeDetallePublico:
+      type: object
+      required:
+        - id
+        - nombre
+        - slug
+        - tipo
+        - sedePadre
+        - direccion
+        - telefono
+        - whatsapp
+        - correo
+        - ubicacion
+        - imagenPortada
+        - redesSociales
+        - configuracion
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        slug:
+          type: string
+        tipo:
+          $ref: "#/components/schemas/Enumeracion"
+        sedePadre:
+          oneOf:
+            - $ref: "#/components/schemas/SedePadreResumida"
+            - type: "null"
+        direccion:
+          type: [string, "null"]
+        telefono:
+          type: [string, "null"]
+        whatsapp:
+          type: [string, "null"]
+        correo:
+          type: [string, "null"]
+        ubicacion:
+          oneOf:
+            - type: object
+              required: [latitud, longitud]
+              properties:
+                latitud:
+                  type: number
+                longitud:
+                  type: number
+            - type: "null"
+        imagenPortada:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        redesSociales:
+          type: array
+          items:
+            $ref: "#/components/schemas/RedSocialPublica"
+        configuracion:
+          type: object
+          additionalProperties: true
+
+    SegmentoFragmentoBusqueda:
+      type: object
+      required: [texto, resaltado]
+      properties:
+        texto:
+          type: string
+        resaltado:
+          type: boolean
+
+    ResultadoBusqueda:
+      type: object
+      required: [tipo, id, titulo, fragmento, url, fecha, imagen]
+      properties:
+        tipo:
+          type: string
+          enum: [noticia, evento, sacramento, grupo, boletin, pagina]
+        id:
+          type: integer
+        titulo:
+          type: string
+        fragmento:
+          type: array
+          items:
+            $ref: "#/components/schemas/SegmentoFragmentoBusqueda"
+        url:
+          type: string
+        fecha:
+          type: [string, "null"]
+          format: date-time
+        imagen:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+
+    RespuestaBusqueda:
+      type: object
+      required: [datos, paginacion, totalesPorTipo]
+      properties:
+        datos:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResultadoBusqueda"
+        paginacion:
+          $ref: "#/components/schemas/Paginacion"
+        totalesPorTipo:
+          type: object
+          required: [noticia, evento, sacramento, grupo, boletin, pagina]
+          properties:
+            noticia:
+              type: integer
+            evento:
+              type: integer
+            sacramento:
+              type: integer
+            grupo:
+              type: integer
+            boletin:
+              type: integer
+            pagina:
+              type: integer
+
+    ItemHorarioPublico:
+      type: object
+      required: [horaInicio, horaFin, descripcion]
+      properties:
+        horaInicio:
+          type: string
+        horaFin:
+          type: [string, "null"]
+        descripcion:
+          type: [string, "null"]
+
+    FilaHorarioPublico:
+      type: object
+      required: [dias, etiqueta, horarios]
+      properties:
+        dias:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        etiqueta:
+          type: string
+        horarios:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemHorarioPublico"
+
+    GrupoHorarioPublico:
+      type: object
+      required: [tipo, filas]
+      properties:
+        tipo:
+          $ref: "#/components/schemas/CatalogoSimple"
+        filas:
+          type: array
+          items:
+            $ref: "#/components/schemas/FilaHorarioPublico"
+
+    ServicioResumenPublico:
+      type: object
+      required: [id, slug, nombre, descripcionCorta, icono, orden]
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        nombre:
+          type: string
+        descripcionCorta:
+          type: [string, "null"]
+        icono:
+          type: [string, "null"]
+        orden:
+          type: integer
+
+    PreguntaFrecuentePublica:
+      type: object
+      required: [id, pregunta, respuesta]
+      properties:
+        id:
+          type: integer
+        pregunta:
+          type: string
+        respuesta:
+          type: string
+
+    ServicioDetallePublico:
+      allOf:
+        - $ref: "#/components/schemas/ServicioResumenPublico"
+        - type: object
+          required: [imagen, contenido, galeria, detalle, preguntasFrecuentes]
+          properties:
+            imagen:
+              oneOf:
+                - $ref: "#/components/schemas/ImagenResumida"
+                - type: "null"
+            contenido:
+              type: [object, "null"]
+              additionalProperties: true
+            galeria:
+              type: array
+              items:
+                $ref: "#/components/schemas/ImagenResumida"
+            detalle:
+              type: [object, "null"]
+              additionalProperties: true
+            preguntasFrecuentes:
+              type: array
+              items:
+                $ref: "#/components/schemas/PreguntaFrecuentePublica"
+
+    GrupoPastoralResumenPublico:
+      type: object
+      required:
+        - id
+        - slug
+        - nombre
+        - descripcion
+        - horarioReunion
+        - responsable
+        - whatsapp
+        - correo
+        - icono
+        - imagen
+        - tieneDetalle
+        - orden
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        nombre:
+          type: string
+        descripcion:
+          type: [string, "null"]
+        horarioReunion:
+          type: [string, "null"]
+        responsable:
+          type: [string, "null"]
+        whatsapp:
+          type: [string, "null"]
+        correo:
+          type: [string, "null"]
+        icono:
+          type: [string, "null"]
+        imagen:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        tieneDetalle:
+          type: boolean
+        orden:
+          type: integer
+
+    GrupoPastoralDetallePublico:
+      allOf:
+        - $ref: "#/components/schemas/GrupoPastoralResumenPublico"
+        - type: object
+          required: [galeria, detalle]
+          properties:
+            galeria:
+              type: array
+              items:
+                $ref: "#/components/schemas/ImagenResumida"
+            detalle:
+              type: [object, "null"]
+              additionalProperties: true
+
+    VideoPublico:
+      type: object
+      required:
+        - id
+        - titulo
+        - descripcion
+        - youtubeVideoId
+        - urlVideo
+        - urlInsercion
+        - urlMiniatura
+        - duracionSegundos
+        - destacado
+        - orden
+        - fechaPublicacion
+      properties:
+        id:
+          type: integer
+        titulo:
+          type: string
+        descripcion:
+          type: [string, "null"]
+        youtubeVideoId:
+          type: string
+        urlVideo:
+          type: string
+        urlInsercion:
+          type: string
+        urlMiniatura:
+          type: string
+        duracionSegundos:
+          type: [integer, "null"]
+        destacado:
+          type: boolean
+        orden:
+          type: integer
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date
+
+    PaginaMenuPublica:
+      type: object
+      required: [id, slug, titulo, paginaPadreId, ordenMenu]
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        titulo:
+          type: string
+        paginaPadreId:
+          type: [integer, "null"]
+        ordenMenu:
+          type: integer
+
+    BloquePaginaPublico:
+      type: object
+      required: [id, tipo, orden, contenido]
+      properties:
+        id:
+          type: integer
+        tipo:
+          type: string
+        orden:
+          type: integer
+        contenido:
+          type: object
+          additionalProperties: true
+
+    PaginaDetallePublica:
+      type: object
+      required: [id, slug, titulo, descripcionSeo, paginaPadre, fechaActualizacion, bloques]
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        titulo:
+          type: string
+        descripcionSeo:
+          type: [string, "null"]
+        paginaPadre:
+          oneOf:
+            - $ref: "#/components/schemas/SedePadreResumida"
+            - type: "null"
+        fechaActualizacion:
+          type: [string, "null"]
+          format: date-time
+        bloques:
+          type: array
+          items:
+            $ref: "#/components/schemas/BloquePaginaPublico"
+
+    PublicacionResumenPublico:
+      type: object
+      required:
+        - id
+        - tipo
+        - titulo
+        - slug
+        - resumen
+        - categoria
+        - imagenPortada
+        - urlExterna
+        - abrirEnlaceDirecto
+        - destacada
+        - fechaPublicacion
+        - fechaExpiracion
+      properties:
+        id:
+          type: integer
+        tipo:
+          $ref: "#/components/schemas/Enumeracion"
+        titulo:
+          type: string
+        slug:
+          type: string
+        resumen:
+          type: [string, "null"]
+        categoria:
+          oneOf:
+            - $ref: "#/components/schemas/CategoriaPublicacion"
+            - type: "null"
+        imagenPortada:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        urlExterna:
+          type: [string, "null"]
+        abrirEnlaceDirecto:
+          type: boolean
+        destacada:
+          type: boolean
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+        fechaExpiracion:
+          type: [string, "null"]
+          format: date-time
+
+    PublicacionDetallePublico:
+      allOf:
+        - $ref: "#/components/schemas/PublicacionResumenPublico"
+        - type: object
+          required: [contenido, serviciosRelacionados, gruposRelacionados]
+          properties:
+            contenido:
+              type: object
+              required: [formato, version, bloques]
+              properties:
+                formato:
+                  type: string
+                  const: blocknote
+                version:
+                  type: integer
+                bloques:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+            serviciosRelacionados:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedePadreResumida"
+            gruposRelacionados:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedePadreResumida"
+
+    EventoResumenPublico:
+      type: object
+      required:
+        - id
+        - titulo
+        - descripcion
+        - lugar
+        - fechaInicio
+        - fechaFin
+        - todoElDia
+        - categoria
+        - imagen
+        - tieneDetalle
+      properties:
+        id:
+          type: integer
+        titulo:
+          type: string
+        descripcion:
+          type: [string, "null"]
+        lugar:
+          type: [string, "null"]
+        fechaInicio:
+          type: string
+          format: date-time
+        fechaFin:
+          type: [string, "null"]
+          format: date-time
+        todoElDia:
+          type: boolean
+        categoria:
+          oneOf:
+            - $ref: "#/components/schemas/CategoriaEvento"
+            - type: "null"
+        imagen:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        tieneDetalle:
+          type: boolean
+
+    EventoDetallePublico:
+      allOf:
+        - $ref: "#/components/schemas/EventoResumenPublico"
+        - type: object
+          required: [detalle]
+          properties:
+            detalle:
+              type: [object, "null"]
+              additionalProperties: true
+
+    PublicacionProclamaPublica:
+      type: object
+      required: [numero, fecha]
+      properties:
+        numero:
+          type: integer
+          minimum: 1
+          maximum: 3
+        fecha:
+          type: string
+          format: date
+
+    ProclamaResumenPublico:
+      type: object
+      required:
+        - id
+        - contrayente1
+        - contrayente2
+        - fechaMatrimonio
+        - numeroProclama
+        - publicaciones
+        - tieneDetalle
+        - imagen
+      properties:
+        id:
+          type: integer
+        contrayente1:
+          type: string
+        contrayente2:
+          type: string
+        fechaMatrimonio:
+          type: string
+          format: date-time
+        numeroProclama:
+          type: integer
+          minimum: 1
+          maximum: 3
+        publicaciones:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicacionProclamaPublica"
+        tieneDetalle:
+          type: boolean
+        imagen:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+
+    ProclamaDetallePublico:
+      allOf:
+        - $ref: "#/components/schemas/ProclamaResumenPublico"
+        - type: object
+          required: [aceptaObservaciones, galeria, detalle]
+          properties:
+            aceptaObservaciones:
+              type: boolean
+            galeria:
+              type: array
+              items:
+                $ref: "#/components/schemas/ImagenResumida"
+            detalle:
+              type: [object, "null"]
+              additionalProperties: true
+
+    CuerpoObservacionProclama:
+      type: object
+      required: [mensaje, verificacion]
+      additionalProperties: false
+      properties:
+        nombreCompleto:
+          type: [string, "null"]
+          minLength: 3
+          maxLength: 120
+        correo:
+          type: [string, "null"]
+          format: email
+          maxLength: 120
+        telefono:
+          type: [string, "null"]
+          maxLength: 30
+        mensaje:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        sitioWeb:
+          type: string
+          maxLength: 200
+        verificacion:
+          type: string
+          minLength: 1
+
+    BoletinPublico:
+      type: object
+      required: [id, titulo, periodo, fechaPublicacion, archivo, portada]
+      properties:
+        id:
+          type: integer
+        titulo:
+          type: string
+        periodo:
+          type: string
+          format: date
+        fechaPublicacion:
+          type: string
+          format: date-time
+        archivo:
+          $ref: "#/components/schemas/ArchivoAdjunto"
+        portada:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+    # <<< portal <<<
+
+    # >>> sesion (dueño: A) >>>
+    CuerpoLogin:
+      type: object
+      required: [correo, contrasena]
+      additionalProperties: false
+      properties:
+        correo:
+          type: string
+          format: email
+          maxLength: 120
+        contrasena:
+          type: string
+          minLength: 1
+          maxLength: 200
+          writeOnly: true
+
+    CuerpoCambiarContrasena:
+      type: object
+      required: [contrasenaActual, contrasenaNueva]
+      additionalProperties: false
+      properties:
+        contrasenaActual:
+          type: string
+          minLength: 1
+          maxLength: 200
+          writeOnly: true
+        contrasenaNueva:
+          type: string
+          minLength: 10
+          maxLength: 200
+          writeOnly: true
+
+    UsuarioSesion:
+      type: object
+      required:
+        - id
+        - nombreCompleto
+        - correo
+        - rol
+        - sede
+        - permisos
+        - fechaUltimoAcceso
+        - sesionExpiraEn
+      properties:
+        id:
+          type: integer
+        nombreCompleto:
+          type: string
+        correo:
+          type: string
+          format: email
+        rol:
+          $ref: "#/components/schemas/Enumeracion"
+        sede:
+          oneOf:
+            - $ref: "#/components/schemas/SedePadreResumida"
+            - type: "null"
+        permisos:
+          type: array
+          items:
+            type: string
+        gruposAsignados:
+          type: array
+          items:
+            $ref: "#/components/schemas/SedePadreResumida"
+        fechaUltimoAcceso:
+          type: [string, "null"]
+          format: date-time
+        sesionExpiraEn:
+          type: [string, "null"]
+          format: date-time
+    # <<< sesion <<<
+
+    # >>> sesion-recuperacion (dueño: B) >>>
+    # (vacío: lo completa B tras fusionarse A)
+    # <<< sesion-recuperacion <<<
+
+    # >>> sesion-cuenta (dueño: C) >>>
+    # (vacío: lo completa C tras fusionarse A)
+    # <<< sesion-cuenta <<<
+
+    # >>> panel-contenido (dueño: A) >>>
+    # (vacío: lo completa A en la ola 2)
+    # <<< panel-contenido <<<
+
+    # >>> panel-administracion (dueño: D) >>>
+    # (vacío: lo completa D en la ola 2)
+    # <<< panel-administracion <<<
+
+    # >>> panel-usuarios (dueño: C) >>>
+    # (vacío: lo completa C)
+    # <<< panel-usuarios <<<
+
+    # >>> documentacion (dueño: A) >>>
+    RespuestaDocumentacionApi:
+      type: object
+      required: [datos]
+      properties:
+        datos:
+          type: object
+          required: [openapi, info, paths]
+          additionalProperties: true
+          properties:
+            openapi:
+              type: string
+            info:
+              type: object
+              required: [title, version]
+              additionalProperties: true
+              properties:
+                title:
+                  type: string
+                version:
+                  type: string
+            paths:
+              type: object
+              additionalProperties: true
+    # <<< documentacion <<<
