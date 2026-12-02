@@ -5,6 +5,7 @@ import Insignia from '../ui/Insignia.jsx';
 import ArbolEsquema from './ArbolEsquema.jsx';
 import BloqueEjemplo from './BloqueEjemplo.jsx';
 import MarkdownBasico from './MarkdownBasico.jsx';
+import ProbarConsulta from './ProbarConsulta.jsx';
 import { formatearTipoEsquema, partirRutaParametros, resolverRef } from './utilidades.js';
 
 const ESTILOS_METODO = {
@@ -339,6 +340,8 @@ export default function TarjetaOperacion({
               )}
             </section>
           )}
+
+          <ProbarConsulta documento={documento} operacion={operacion} />
 
           {children}
         </div>
