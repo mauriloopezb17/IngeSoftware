@@ -12,6 +12,7 @@ import RutaProtegida from './componentes/RutaProtegida.jsx';
 import SeccionSimple from './componentes/SeccionSimple.jsx';
 import Inicio from './paginas/Inicio.jsx';
 import InicioSesion from './paginas/InicioSesion.jsx';
+import MiCuenta from './cuenta/MiCuenta.jsx';
 import Multimedia from './paginas/Multimedia.jsx';
 import NoEncontrada from './paginas/NoEncontrada.jsx';
 import { pantallasPublicaciones } from './publicaciones/pantallas.jsx';
@@ -44,6 +45,7 @@ function AdminApp() {
               <Route element={<LayoutPanel />}>
                 <Route index element={<Navigate to="inicio" replace />} />
                 <Route path="inicio" element={<Inicio />} />
+                <Route path="mi-cuenta" element={<MiCuenta />} />
                 {/* Una ruta por sección del índice de admin.md; cada una pasa por su guardia de permisos. */}
                 {SECCIONES.filter((s) => s.clave !== 'inicio').map(({ clave, ruta, titulo }) => {
                   const pantalla = PANTALLAS[clave] ?? (
