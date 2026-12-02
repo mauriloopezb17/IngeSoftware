@@ -139,10 +139,16 @@ export async function iniciarSesion({ correo, contrasena }) {
   const rolCodigo = ROLES.codigoDe(usuario.rol_nombre);
   const gruposAsignados =
     rolCodigo === 'COORDINADOR' ? await usuarios.gruposAsignadosDe(usuario.id) : [];
+  const ahoraSeg = Math.floor(Date.now() / 1000);
+  const iat = usuario.sesiones_validas_desde
+    ? Math.max(ahoraSeg, Math.ceil(new Date(usuario.sesiones_validas_desde).getTime() / 1000))
+    : undefined;
+
   const { token, duracionSegundos, expiraEn } = firmarToken({
     id: usuario.id,
     rol: rolCodigo,
     sede: usuario.sede_id,
+    iat,
   });
 
   return {
