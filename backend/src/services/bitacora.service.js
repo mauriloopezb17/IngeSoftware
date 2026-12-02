@@ -20,6 +20,7 @@ import { programarInvalidacion } from './invalidacionCache.service.js';
 // Columnas cuyo valor nunca se guarda (se registra que cambiaron, no a qué).
 const COLUMNAS_OCULTAS = new Set(['hash_contrasena']);
 const VALOR_OCULTO = '[oculto]';
+const VALOR_DATO_PERSONAL = '[dato personal]';
 
 // Quién y desde dónde: el usuario de la sesión y la IP de la petición (req.ip ya respeta
 // TRUST_PROXY). Los procesos sin petición (ej. el script crear-admin) usan CONTEXTO_DEL_SISTEMA.
@@ -47,13 +48,21 @@ function normalizarFila(fila) {
   );
 }
 
-const ocultar = (datos) =>
+const ocultar = (datos, entidad) =>
   datos &&
   Object.fromEntries(
-    Object.entries(datos).map(([columna, valor]) => [
-      columna,
-      COLUMNAS_OCULTAS.has(columna) ? VALOR_OCULTO : valor,
-    ]),
+    Object.entries(datos).map(([columna, valor]) => {
+      if (COLUMNAS_OCULTAS.has(columna)) return [columna, VALOR_OCULTO];
+      if (
+        entidad === 'usuario' &&
+        columna === 'telefono' &&
+        valor !== null &&
+        valor !== undefined
+      ) {
+        return [columna, VALOR_DATO_PERSONAL];
+      }
+      return [columna, valor];
+    }),
   );
 
 const mismoValor = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -95,8 +104,8 @@ export async function registrarCambio(
       entidad,
       entidadId: String(entidadId),
       accion,
-      datosAnteriores: ocultar(datosAnteriores),
-      datosNuevos: ocultar(datosNuevos),
+      datosAnteriores: ocultar(datosAnteriores, entidad),
+      datosNuevos: ocultar(datosNuevos, entidad),
       direccionIp: normalizarIp(contexto.ip),
     },
     db,

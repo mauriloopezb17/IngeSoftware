@@ -135,6 +135,8 @@ const COLUMNAS_ADMIN = `
   u.id,
   u.nombre_completo,
   u.correo,
+  u.telefono,
+  u.cargo,
   u.activo,
   u.fecha_ultimo_acceso,
   u.fecha_creacion,
@@ -168,7 +170,7 @@ function construirFiltrosAdmin({ rolNombres, sedeSlug, activo, patron, sinAcento
   if (patron !== undefined) {
     const p = agregar(patron);
     condiciones.push(
-      `(${sinAcentos('u.nombre_completo')} ILIKE ${p} OR ${sinAcentos('u.correo')} ILIKE ${p})`,
+      `(${sinAcentos('u.nombre_completo')} ILIKE ${p} OR ${sinAcentos('u.correo')} ILIKE ${p} OR ${sinAcentos("COALESCE(u.cargo, '')")} ILIKE ${p})`,
     );
   }
 
@@ -254,16 +256,25 @@ export async function contarAdminsActivosExcluyendo(rolAdminNombre, usuarioId, d
 }
 
 export async function crearAdmin(
-  { rolNombre, sedeId = null, nombreCompleto, correo, hashContrasena, activo = true },
+  {
+    rolNombre,
+    sedeId = null,
+    nombreCompleto,
+    correo,
+    telefono = null,
+    cargo = null,
+    hashContrasena,
+    activo = true,
+  },
   db = { consultar },
 ) {
   const { rows } = await db.consultar(
-    `INSERT INTO usuario (rol_id, sede_id, nombre_completo, correo, hash_contrasena, activo)
-     SELECT r.id, $2, $3, $4, $5, $6
+    `INSERT INTO usuario (rol_id, sede_id, nombre_completo, correo, telefono, cargo, hash_contrasena, activo)
+     SELECT r.id, $2, $3, $4, $5, $6, $7, $8
        FROM rol r
       WHERE r.nombre = $1
      RETURNING *`,
-    [rolNombre, sedeId, nombreCompleto, correo, hashContrasena, activo],
+    [rolNombre, sedeId, nombreCompleto, correo, telefono, cargo, hashContrasena, activo],
   );
   return rows[0];
 }
@@ -278,6 +289,8 @@ const COLUMNAS_ACTUALIZABLES = {
   sedeId: 'sede_id',
   nombreCompleto: 'nombre_completo',
   correo: 'correo',
+  telefono: 'telefono',
+  cargo: 'cargo',
   activo: 'activo',
 };
 
