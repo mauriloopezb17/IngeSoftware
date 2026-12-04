@@ -71,6 +71,8 @@ Abre la sesión. Tiene límite de intentos (ver [sección 4](#4-límite-de-inten
     "id": 3,
     "nombreCompleto": "Secretaría (desarrollo)",
     "correo": "secretaria@parroquia.test",
+    "telefono": null,
+    "cargo": null,
     "rol": { "codigo": "SECRETARIA", "nombre": "Secretaría" },
     "sede": {
       "id": 1,
@@ -157,6 +159,26 @@ Devuelve el usuario de la sesión actual. El panel lo llama al cargar, para sabe
   }
 }
 ```
+
+### `PATCH /api/auth/yo`
+
+Permite al usuario autenticado (cualquier rol, incluido el Coordinador de grupo) actualizar su `nombreCompleto` y su `telefono`. Requiere sesión.
+
+**Cuerpo** (todos los campos son opcionales):
+
+```json
+{
+  "nombreCompleto": "María Elena Quispe",
+  "telefono": "+59171234567"
+}
+```
+
+- `telefono`: `null` o cadena vacía para borrarlo; se guardan solo los dígitos y un `+` inicial (entre 7 y 15 dígitos). En la bitácora queda como `"[dato personal]"`.
+- Correo, cargo, rol, sede y grupos no pueden cambiarse desde aquí (`400 VALIDACION`).
+
+**Respuesta `200`:** el mismo objeto de sesión actualizado que devuelve `GET /api/auth/yo`.
+
+**Errores:** `400 VALIDACION`, `401 NO_AUTENTICADO`.
 
 ### `POST /api/auth/cambiar-contrasena`
 
@@ -317,6 +339,7 @@ Todos los roles pueden **consultar** (`GET`) todos los recursos de su sede en `/
 | `paginas.gestionar`   | CRUD de páginas y de sus bloques (RF-04).                                                                                                                     |       ✓       |    ✓    |     ✓      |     —     |          —           |
 | `usuarios.gestionar`  | CRUD de usuarios y restablecer contraseñas.                                                                                                                   |       ✓       |    —    |     —      |     —     |          —           |
 | `bitacora.ver`        | Consultar la bitácora de cambios. El Párroco solo ve la de su sede.                                                                                           |       ✓       |    ✓    |     —      |     —     |          —           |
+| `documentacion.ver`   | Consultar y descargar la documentación OpenAPI (Swagger) de la API.                                                                                           |       ✓       |    —    |     —      |     —     |          —           |
 | `publicaciones.exportar` | Exportar a CSV el listado de publicaciones de su sede.                                                                                                     |       ✓       |    ✓    |     ✓      |     ✓     |          —           |
 | `eventos.exportar`       | Exportar a CSV el listado de eventos de su sede.                                                                                                           |       ✓       |    ✓    |     ✓      |     ✓     |          —           |
 | `boletines.exportar`     | Exportar a CSV el listado de boletines de su sede.                                                                                                         |       ✓       |    ✓    |     ✓      |     ✓     |          —           |

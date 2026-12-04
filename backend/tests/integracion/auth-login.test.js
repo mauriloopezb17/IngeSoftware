@@ -45,6 +45,8 @@ describe('POST /api/auth/login: inicio correcto', () => {
       id: usuario.id,
       nombreCompleto: 'Usuario de prueba (SECRETARIA)',
       correo: usuario.correo,
+      telefono: null,
+      cargo: null,
       rol: { codigo: 'SECRETARIA', nombre: 'Secretaría' },
       sede: ejemplo.datos.sede,
       permisos: ejemplo.datos.permisos,

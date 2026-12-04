@@ -1281,6 +1281,8 @@ Solo el Administrador (`usuarios.gestionar`). Los usuarios no se eliminan, se **
   "id": 4,
   "nombreCompleto": "Marketing (desarrollo)",
   "correo": "marketing@parroquia.test",
+  "telefono": "+59171234567",
+  "cargo": "Comunicación parroquial",
   "rol": { "codigo": "MARKETING", "nombre": "Marketing" },
   "sede": {
     "id": 1,
@@ -1296,13 +1298,14 @@ Solo el Administrador (`usuarios.gestionar`). Los usuarios no se eliminan, se **
 
 Nunca se devuelve el hash de la contraseña.
 
-| Método y ruta                                         | Descripción                                                                                                             |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/admin/usuarios`                             | Paginada. Filtros: `rol` (código), `sede`, `activo`, `buscar` (nombre o correo). Orden: `nombreCompleto` (por defecto). |
-| `GET /api/admin/usuarios/:id`                         | Un usuario.                                                                                                             |
-| `POST /api/admin/usuarios`                            | Crea. `201`.                                                                                                            |
-| `PATCH /api/admin/usuarios/:id`                       | Edita nombre, correo, rol, sede o `activo`.                                                                             |
-| `POST /api/admin/usuarios/:id/restablecer-contrasena` | `{ "contrasenaNueva": "..." }` (mínimo 10 caracteres). `204`.                                                           |
+| Método y ruta                                         | Descripción                                                                                                                       |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/admin/usuarios`                             | Paginada. Filtros: `rol` (código), `sede`, `activo`, `buscar` (nombre, correo o cargo). Orden: `nombreCompleto` (por defecto).    |
+| `GET /api/admin/usuarios/:id`                         | Un usuario.                                                                                                                       |
+| `POST /api/admin/usuarios`                            | Crea. `201`.                                                                                                                      |
+| `PATCH /api/admin/usuarios/:id`                       | Edita nombre, correo, teléfono, cargo, rol, sede o `activo`.                                                                      |
+| `POST /api/admin/usuarios/:id/restablecer-contrasena` | `{ "contrasenaNueva": "..." }` (mínimo 10 caracteres). `204`.                                                                     |
+| `GET /api/admin/usuarios/exportar`                    | Exporta el listado filtrado a CSV (incluye columnas `Cargo` y `Teléfono`).                                                        |
 
 **Cuerpo de `POST`:**
 
@@ -1310,6 +1313,8 @@ Nunca se devuelve el hash de la contraseña.
 {
   "nombreCompleto": "María Elena Quispe",
   "correo": "secretaria.exaltacion@pasionistas.org.bo",
+  "telefono": "+59171234567",
+  "cargo": "Secretaria parroquial",
   "rol": "SECRETARIA",
   "sedeId": 1,
   "contrasena": "Temporal-Obrajes-2026",
@@ -1320,6 +1325,8 @@ Nunca se devuelve el hash de la contraseña.
 Reglas:
 
 - `correo` único, sin distinguir mayúsculas (`409 CONFLICTO`).
+- `telefono`: opcional (`null` para borrarlo). Se guardan solo los dígitos y un `+` inicial; debe tener entre 7 y 15 dígitos. En la bitácora queda como `"[dato personal]"`.
+- `cargo`: opcional (`null` para borrarlo), hasta 80 caracteres (recortado).
 - `sedeId` es obligatorio para todo rol que no sea `ADMINISTRADOR`.
 - `grupoIds` es obligatorio (al menos 1 grupo de la misma sede) cuando `rol` es `COORDINADOR`, y no se admite para otros roles (`400 VALIDACION`). Cambiar de `COORDINADOR` a otro rol borra sus asignaciones.
 - `contrasena`: mínimo 10 caracteres.

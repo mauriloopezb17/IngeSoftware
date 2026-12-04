@@ -18,22 +18,26 @@ function usuarioDeLaSesion(req) {
 // Exige un permiso de la matriz (src/constantes/permisos.js). "mensaje" permite explicar la
 // acción denegada, como en el contrato ("Tu rol no tiene permiso para aprobar publicaciones.").
 export function requerirPermiso(permiso, mensaje) {
-  return function comprobarPermiso(req, _res, next) {
+  function comprobarPermiso(req, _res, next) {
     const { rol } = usuarioDeLaSesion(req);
     if (!tienePermiso(rol, permiso)) return next(ErrorApp.sinPermiso(mensaje));
     return next();
-  };
+  }
+  comprobarPermiso.permisos = [permiso];
+  return comprobarPermiso;
 }
 
 // Exige al menos uno de los permisos indicados.
 export function requerirAlgunPermiso(permisos, mensaje) {
-  return function comprobarAlgunPermiso(req, _res, next) {
+  function comprobarAlgunPermiso(req, _res, next) {
     const { rol } = usuarioDeLaSesion(req);
     if (!permisos.some((permiso) => tienePermiso(rol, permiso))) {
       return next(ErrorApp.sinPermiso(mensaje));
     }
     return next();
-  };
+  }
+  comprobarAlgunPermiso.permisos = [...permisos];
+  return comprobarAlgunPermiso;
 }
 
 // Exige uno de los roles indicados (códigos de la API: 'ADMINISTRADOR', 'PARROCO', ...).

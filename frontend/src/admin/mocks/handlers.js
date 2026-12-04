@@ -17,9 +17,11 @@ import {
 } from './multimediaMock.js';
 import { handlersPublicaciones } from './publicacionesHandlers.js';
 import { handlersProclamas, reiniciarProclamas } from './proclamasMock.js';
+import { handlersDocumentacion } from './documentacionMock.js';
 import { reiniciarPublicaciones } from './publicacionesMock.js';
 import { borrarSesionMock, guardarSesionMock, obtenerSesionMock } from './sesionMock.js';
 import { CONTRASENA_DESARROLLO, crearSesion, usuariosSeed } from './usuarios.js';
+import { validarYNormalizarTelefono } from '../contenido/mocks/usuariosAdmin.js';
 
 const MAX_FALLOS = 5; // contrato §4: 5 intentos fallidos...
 const VENTANA_SEGUNDOS = 15 * 60; // ...cada 15 minutos
@@ -105,6 +107,94 @@ export const handlersAdmin = [
     const sesion = obtenerSesionMock();
     if (!sesion) return error(401, 'NO_AUTENTICADO', 'Tu sesión expiró. Vuelve a iniciar sesión.');
     return HttpResponse.json({ datos: sesion });
+  }),
+
+  http.patch(api('/auth/yo'), async ({ request }) => {
+    const sesion = obtenerSesionMock();
+    if (!sesion) return error(401, 'NO_AUTENTICADO', 'Tu sesión expiró. Vuelve a iniciar sesión.');
+
+    const cuerpo = await request.json().catch(() => null);
+    if (!cuerpo || typeof cuerpo !== 'object') {
+      return error(400, 'VALIDACION', 'Los datos enviados no son válidos.');
+    }
+
+    const permitidos = new Set(['nombreCompleto', 'telefono']);
+    const desconocidos = Object.keys(cuerpo).filter((k) => !permitidos.has(k));
+    if (desconocidos.length > 0) {
+      return error(
+        400,
+        'VALIDACION',
+        'Los datos enviados no son válidos.',
+        desconocidos.map((campo) => ({ campo, mensaje: 'Este campo no se puede modificar.' })),
+      );
+    }
+
+    const detalles = [];
+    let nombreCompleto = sesion.nombreCompleto;
+    if (cuerpo.nombreCompleto !== undefined) {
+      nombreCompleto = typeof cuerpo.nombreCompleto === 'string' ? cuerpo.nombreCompleto.trim() : '';
+      if (!nombreCompleto || nombreCompleto.length > 120) {
+        detalles.push({
+          campo: 'nombreCompleto',
+          mensaje: 'El nombre completo es obligatorio y puede tener hasta 120 caracteres.',
+        });
+      }
+    }
+
+    const telefono =
+      cuerpo.telefono !== undefined
+        ? validarYNormalizarTelefono(cuerpo.telefono, detalles)
+        : (sesion.telefono ?? null);
+
+    if (detalles.length > 0) {
+      return error(400, 'VALIDACION', 'Los datos enviados no son válidos.', detalles);
+    }
+
+    const actualizada = { ...sesion, nombreCompleto, telefono: telefono ?? null };
+    guardarSesionMock(actualizada);
+    return HttpResponse.json({ datos: actualizada });
+  }),
+
+  http.post(api('/auth/cambiar-contrasena'), async ({ request }) => {
+    const sesion = obtenerSesionMock();
+    if (!sesion) return error(401, 'NO_AUTENTICADO', 'Tu sesión expiró. Vuelve a iniciar sesión.');
+
+    const cuerpo = await request.json().catch(() => null);
+    if (!cuerpo || typeof cuerpo !== 'object') {
+      return error(400, 'VALIDACION', 'Los datos enviados no son válidos.');
+    }
+
+    const clave = sesion.correo.toLowerCase();
+    if ((fallosPorCorreo.get(clave) ?? 0) >= MAX_FALLOS) {
+      return error(
+        429,
+        'DEMASIADAS_SOLICITUDES',
+        'Demasiados intentos fallidos. Vuelve a intentarlo en 15 minutos.',
+        [],
+        { 'Retry-After': String(VENTANA_SEGUNDOS) },
+      );
+    }
+
+    const actual = typeof cuerpo.contrasenaActual === 'string' ? cuerpo.contrasenaActual : '';
+    const nueva = typeof cuerpo.contrasenaNueva === 'string' ? cuerpo.contrasenaNueva : '';
+
+    if (actual !== CONTRASENA_DESARROLLO) {
+      fallosPorCorreo.set(clave, (fallosPorCorreo.get(clave) ?? 0) + 1);
+      return error(400, 'VALIDACION', 'Los datos enviados no son válidos.', [
+        { campo: 'contrasenaActual', mensaje: 'La contraseña actual es incorrecta.' },
+      ]);
+    }
+    if (nueva.length < 10 || nueva === actual) {
+      return error(400, 'VALIDACION', 'Los datos enviados no son válidos.', [
+        {
+          campo: 'contrasenaNueva',
+          mensaje: 'La nueva contraseña debe tener al menos 10 caracteres y ser distinta de la actual.',
+        },
+      ]);
+    }
+
+    fallosPorCorreo.delete(clave);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // Idempotente: funciona aunque no haya sesión.
@@ -267,4 +357,7 @@ export const handlersAdmin = [
 
   // ---- Boletines (docs/api/admin.md §11) ----
   ...handlersBoletines,
+
+  // ---- Documentación de la API (OLA-1 §2.1) ----
+  ...handlersDocumentacion,
 ];

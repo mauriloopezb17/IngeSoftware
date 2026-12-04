@@ -14,6 +14,8 @@ function aUsuarioAdmin(fila, gruposAsignados = []) {
     id: fila.id,
     nombreCompleto: fila.nombre_completo,
     correo: fila.correo,
+    telefono: fila.telefono ?? null,
+    cargo: fila.cargo ?? null,
     rol: ROLES.aEnumeracion(fila.rol_nombre),
     sede: fila.sede_id
       ? { id: fila.sede_id, nombre: fila.sede_nombre, slug: fila.sede_slug }
@@ -151,6 +153,8 @@ export async function crearUsuario(datos, contexto) {
           sedeId: datos.sedeId,
           nombreCompleto: datos.nombreCompleto,
           correo: datos.correo,
+          telefono: datos.telefono,
+          cargo: datos.cargo,
           hashContrasena,
           activo: datos.activo,
         },
@@ -246,6 +250,8 @@ export async function actualizarUsuario(usuarioActual, id, datos, contexto) {
           sedeId: datos.sedeId,
           nombreCompleto: datos.nombreCompleto,
           correo: datos.correo,
+          telefono: datos.telefono,
+          cargo: datos.cargo,
           activo: datos.activo,
         },
         db,

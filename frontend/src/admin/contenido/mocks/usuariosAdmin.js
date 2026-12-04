@@ -19,6 +19,8 @@ export function crearUsuariosAdminIniciales() {
     id: u.id,
     nombreCompleto: u.nombreCompleto,
     correo: u.correo,
+    telefono: u.telefono ?? null,
+    cargo: u.cargo ?? null,
     rol: { ...u.rol },
     sede: u.sede ? { ...u.sede } : null,
     gruposAsignados: u.gruposAsignados ? u.gruposAsignados.map((g) => ({ ...g })) : [],
@@ -26,6 +28,45 @@ export function crearUsuariosAdminIniciales() {
     fechaUltimoAcceso: ULTIMO_ACCESO_SEED[u.id] ?? null,
     fechaCreacion: '2026-10-26T10:12:37-04:00',
   }));
+}
+
+const MENSAJE_TELEFONO =
+  'Escribe un número de 7 a 15 dígitos, por ejemplo 71234567 o +59171234567.';
+
+export function validarYNormalizarTelefono(valor, detalles) {
+  if (valor === undefined) return undefined;
+  if (valor === null) return null;
+  if (typeof valor !== 'string') {
+    detalles.push({ campo: 'telefono', mensaje: 'Debe ser un número de teléfono.' });
+    return null;
+  }
+  const recortado = valor.trim();
+  if (recortado === '') return null;
+  if (!/^[+]?[\d\s().-]+$/.test(recortado)) {
+    detalles.push({ campo: 'telefono', mensaje: MENSAJE_TELEFONO });
+    return null;
+  }
+  const digitos = recortado.replace(/\D/g, '');
+  if (digitos.length < 7 || digitos.length > 15) {
+    detalles.push({ campo: 'telefono', mensaje: MENSAJE_TELEFONO });
+    return null;
+  }
+  return (recortado.startsWith('+') ? '+' : '') + digitos;
+}
+
+export function validarYNormalizarCargo(valor, detalles) {
+  if (valor === undefined) return undefined;
+  if (valor === null) return null;
+  if (typeof valor !== 'string') {
+    detalles.push({ campo: 'cargo', mensaje: 'Debe ser un texto.' });
+    return null;
+  }
+  const recortado = valor.trim();
+  if (recortado.length > 80) {
+    detalles.push({ campo: 'cargo', mensaje: 'El cargo puede tener hasta 80 caracteres.' });
+    return null;
+  }
+  return recortado === '' ? null : recortado;
 }
 
 function normalizarTexto(texto) {
@@ -95,7 +136,8 @@ export function crearControladorUsuariosAdmin(ctx) {
           if (buscar) {
             const enNombre = normalizarTexto(u.nombreCompleto).includes(buscar);
             const enCorreo = normalizarTexto(u.correo).includes(buscar);
-            if (!enNombre && !enCorreo) return false;
+            const enCargo = normalizarTexto(u.cargo).includes(buscar);
+            if (!enNombre && !enCorreo && !enCargo) return false;
           }
           return true;
         })
@@ -143,6 +185,9 @@ export function crearControladorUsuariosAdmin(ctx) {
       if (!correo || correo.length > 120 || !REGEX_CORREO.test(correo)) {
         detalles.push({ campo: 'correo', mensaje: 'Ingresa un correo electrónico válido.' });
       }
+
+      const telefono = validarYNormalizarTelefono(cuerpo.telefono, detalles) ?? null;
+      const cargo = validarYNormalizarCargo(cuerpo.cargo, detalles) ?? null;
 
       const rolObj = CATALOGOS.roles.find((r) => r.codigo === cuerpo.rol);
       if (!rolObj) {
@@ -201,6 +246,8 @@ export function crearControladorUsuariosAdmin(ctx) {
         id: sigUsuarioId++,
         nombreCompleto,
         correo,
+        telefono,
+        cargo,
         rol: { codigo: rolObj.codigo, nombre: rolObj.nombre },
         sede,
         gruposAsignados,
@@ -242,6 +289,15 @@ export function crearControladorUsuariosAdmin(ctx) {
       if (!correo || correo.length > 120 || !REGEX_CORREO.test(correo)) {
         detalles.push({ campo: 'correo', mensaje: 'Ingresa un correo electrónico válido.' });
       }
+
+      const telefono =
+        cuerpo.telefono !== undefined
+          ? validarYNormalizarTelefono(cuerpo.telefono, detalles)
+          : recurso.telefono;
+      const cargo =
+        cuerpo.cargo !== undefined
+          ? validarYNormalizarCargo(cuerpo.cargo, detalles)
+          : recurso.cargo;
 
       const rolObj =
         cuerpo.rol !== undefined
@@ -331,6 +387,8 @@ export function crearControladorUsuariosAdmin(ctx) {
 
       recurso.nombreCompleto = nombreCompleto;
       recurso.correo = correo;
+      recurso.telefono = telefono ?? null;
+      recurso.cargo = cargo ?? null;
       recurso.rol = { codigo: rolObj.codigo, nombre: rolObj.nombre };
       recurso.sede = sede;
       recurso.activo = activoResultante;

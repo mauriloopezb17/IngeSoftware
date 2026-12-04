@@ -34,7 +34,7 @@ export function validar(esquemas) {
     throw new TypeError(`validar(): partes desconocidas: ${desconocidas.join(', ')}`);
   }
 
-  return async function validarPeticion(req, _res, next) {
+  async function validarPeticion(req, _res, next) {
     // Se espera JSON pero llegó otro tipo de cuerpo (ej. text/plain o un formulario).
     if (esquemas.body && tieneCuerpo(req) && !req.is('application/json')) {
       return next(
@@ -69,5 +69,8 @@ export function validar(esquemas) {
 
     req.validado = validado;
     return next();
-  };
+  }
+
+  validarPeticion.esquemas = esquemas;
+  return validarPeticion;
 }
