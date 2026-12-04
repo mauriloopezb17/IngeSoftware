@@ -138,11 +138,12 @@ docker exec parroquia-postgres psql -v ON_ERROR_STOP=1 -U parroquia -d db_portal
 
 ### Aplicar migraciones en una base que ya existe
 
-El script de inicialización de Docker solo corre cuando el volumen de PostgreSQL está vacío. Si actualizaste el repositorio y tu base ya existía, aplica las migraciones nuevas en orden (por ejemplo `017` y `018`):
+El script de inicialización de Docker solo corre cuando el volumen de PostgreSQL está vacío. Si actualizaste el repositorio y tu base ya existía, aplica las migraciones nuevas en orden (`017`, `018` y `019`):
 
 ```bash
 docker exec parroquia-postgres psql -v ON_ERROR_STOP=1 -U parroquia -d db_portal_cms -f /database/migrations/017_cuentas_y_correo.sql
 docker exec parroquia-postgres psql -v ON_ERROR_STOP=1 -U parroquia -d db_portal_cms -f /database/migrations/018_datos_usuario.sql
+docker exec parroquia-postgres psql -v ON_ERROR_STOP=1 -U parroquia -d db_portal_cms -f /database/migrations/019_activacion_cuenta.sql
 ```
 
 > En **Git Bash** antepón `MSYS_NO_PATHCONV=1 ` delante de `docker exec` para que no convierta `/database/...` en una ruta de Windows.
