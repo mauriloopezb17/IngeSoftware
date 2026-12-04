@@ -1,5 +1,7 @@
 // Rutas de sesión del panel (contrato: docs/api/autenticacion.md).
 //   POST  /api/auth/login
+//   POST  /api/auth/login/verificar
+//   POST  /api/auth/login/reenviar-codigo
 //   POST  /api/auth/logout
 //   GET   /api/auth/yo
 //   PATCH /api/auth/yo
@@ -7,6 +9,9 @@
 //   POST  /api/auth/recuperar-contrasena
 //   POST  /api/auth/restablecer-contrasena/validar
 //   POST  /api/auth/restablecer-contrasena
+//   POST  /api/auth/dos-pasos/activar
+//   POST  /api/auth/dos-pasos/confirmar
+//   POST  /api/auth/dos-pasos/desactivar
 import { Router } from 'express';
 import * as auth from '../controllers/auth.controller.js';
 import * as cuenta from '../controllers/cuenta.controller.js';
@@ -14,16 +19,24 @@ import { autenticar } from '../middlewares/autenticar.js';
 import { validar } from '../middlewares/validar.js';
 import {
   cuerpoCambiarContrasena,
+  cuerpoDesactivarDosPasos,
   cuerpoLogin,
   cuerpoRecuperarContrasena,
   cuerpoRestablecerContrasena,
   cuerpoValidarTokenRecuperacion,
+  cuerpoVerificarCodigoLogin,
 } from '../validacion/auth.js';
 import { cuerpoEditarCuenta } from '../validacion/cuenta.js';
 
 const router = Router();
 
 router.post('/login', validar({ body: cuerpoLogin }), auth.login);
+router.post(
+  '/login/verificar',
+  validar({ body: cuerpoVerificarCodigoLogin }),
+  auth.verificarCodigoLogin,
+);
+router.post('/login/reenviar-codigo', auth.reenviarCodigoLogin);
 router.post('/logout', auth.logout);
 router.get('/yo', autenticar, auth.yo);
 router.patch('/yo', autenticar, validar({ body: cuerpoEditarCuenta }), cuenta.editarYo);
@@ -49,6 +62,21 @@ router.post(
   '/restablecer-contrasena',
   validar({ body: cuerpoRestablecerContrasena }),
   auth.restablecerContrasena,
+);
+
+// Bloque B (ola 2): activar y desactivar verificación en dos pasos
+router.post('/dos-pasos/activar', autenticar, auth.activarDosPasos);
+router.post(
+  '/dos-pasos/confirmar',
+  autenticar,
+  validar({ body: cuerpoVerificarCodigoLogin }),
+  auth.confirmarDosPasos,
+);
+router.post(
+  '/dos-pasos/desactivar',
+  autenticar,
+  validar({ body: cuerpoDesactivarDosPasos }),
+  auth.desactivarDosPasos,
 );
 
 export default router;
