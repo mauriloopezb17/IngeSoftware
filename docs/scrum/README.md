@@ -22,13 +22,13 @@ Fechas, objetivos y velocidad tomados del tablero de Jira (proyecto PAR).
 | [Sprint 2](sprint-2.md) | 27/10/2026 | 14/11/2026 | 2,5 semanas | Servidor CMS con editor de noticias tipo WordPress operativo, backend y API pública del portal listos, frontend conectado a la API con animaciones fluidas y documentación de avance (trazabilidad, manual del CMS y plan de despliegue). |
 | [Sprint 3](sprint-3.md) | 14/11/2026 | 27/11/2026 | 2 semanas | Atender las observaciones del docente (paginación, exportación CSV por rol, logging, pruebas y revisión por PR), aplicar las correcciones del párroco, de los ingenieros y de marketing en el portal y el CMS, abrir las secciones de comunidades, Conoce el templo y Anécdotas, y dejar validada y documentada la entrega (SRS v1.1, trazabilidad, manual y transferencia). |
 
-### Velocidad (story points de Jira, al 27/11/2026)
+### Velocidad (story points de Jira, al 04/12/2026)
 
 | Sprint | Incidencias | SP en el sprint | SP completados | Cumplimiento |
 |---|---|---|---|---|
 | Sprint 1 | 9 | 37 | 37 | 100 % |
 | Sprint 2 | 12 | 73 | 73 | 100 % |
-| Sprint 3 | 22 | 88 | 77 | 88 % (PAR-170 y PAR-173 «En curso» y PAR-242 «En revisión» al 27/11) |
+| Sprint 3 | 22 | 88 | 88 | 100 % |
 
 Los SP corresponden al alcance de cada sprint registrado en Jira al cierre; Jira no guarda en estas incidencias una copia del compromiso inicial, así que no se distingue lo planificado el primer día de lo agregado después.
 

@@ -132,8 +132,8 @@ La numeración coincide con las etiquetas `rf-xx` y `rnf-xx` de las historias en
 | RF-23 | Las sedes deben organizarse en una jerarquía Parroquia → Capilla → Comunidad, administrable desde el panel y navegable en el portal. | Ingenieros de la parroquia | Must Have | PAR-171 | Implementado |
 | RF-24 | Cada grupo pastoral debe tener una página propia en el portal con su descripción, horario de reunión y datos de contacto (responsable, WhatsApp y correo). | Ingenieros de la parroquia | Should Have | PAR-172 | Implementado |
 | RF-25 | El sistema debe ofrecer el rol Coordinador de grupo, que solo pueda editar el detalle de los grupos pastorales que tiene asignados, redactar noticias de esos grupos (para revisión) y gestionar su multimedia; cualquier otra operación del panel debe responder 403. | Ingenieros de la parroquia | Should Have | PAR-173 | Implementado |
-| RF-26 | El portal debe incluir una sección «Conoce el templo» con objetos del templo y su historia, accesibles mediante códigos QR (versión beta). | Ingenieros de la parroquia | Could Have | PAR-156 (épica, sin historia propia) | Planificado (no existe en el código) |
-| RF-27 | El portal debe incluir una sección «Anécdotas e historias» de padres y pasionistas, publicadas después de una moderación. | Ingenieros de la parroquia | Could Have | PAR-156 (épica, sin historia propia) | Planificado (no existe en el código) |
+| RF-26 | El portal debe incluir una sección «Conoce el templo» con objetos del templo y su historia, accesibles mediante códigos QR (versión beta). | Ingenieros de la parroquia | Could Have | — | Descartado (no aplica) |
+| RF-27 | El portal debe incluir una sección «Anécdotas e historias» de padres y pasionistas, publicadas después de una moderación. | Ingenieros de la parroquia | Could Have | — | Descartado (no aplica) |
 
 &nbsp;
 
@@ -188,8 +188,8 @@ Registro de control de auditoría por cada requerimiento: prioridad, estabilidad
 | RF-23 | Must Have | Firme | Medio | Prueba automatizada (integración y e2e) | API REST › Sedes y jerarquía; SPA web |
 | RF-24 | Should Have | Firme | Bajo | Prueba automatizada (integración y e2e) | API REST › Grupos pastorales y coordinador; SPA web |
 | RF-25 | Should Have | Firme | Alto | Prueba automatizada de permisos (integración y e2e) | API REST › Autenticación y RBAC (restringirRutasCoordinador, exigirGrupoAsignado); API REST › Grupos pastorales y coordinador; API REST › Publicaciones / CMS |
-| RF-26 | Could Have | Volátil | Medio | Por definir (planificado) | Por definir (no implementado) |
-| RF-27 | Could Have | Volátil | Medio | Por definir (planificado) | Por definir (no implementado) |
+| RF-26 | Could Have | Volátil | Medio | No aplica (descartado) | No aplica (descartado) |
+| RF-27 | Could Have | Volátil | Medio | No aplica (descartado) | No aplica (descartado) |
 | RNF-01 | Must Have | Estable | Medio | Prueba automatizada de caché; prueba de carga pendiente (no ejecutada en la v2.0) | API REST › Caché e invalidación; Caché; Base de datos |
 | RNF-02 | Must Have | Estable | Alto | Prueba automatizada de seguridad; inspección de HTTPS en el servidor definitivo | API REST › Autenticación y RBAC; API REST › Cadena común de peticiones (helmet, CORS, CSRF) |
 | RNF-03 | Should Have | Volátil | Medio | Monitoreo de uptime en el hosting definitivo | Todos los contenedores (infraestructura de hosting por definir) |
@@ -203,7 +203,7 @@ Registro de control de auditoría por cada requerimiento: prioridad, estabilidad
 
 # **5\. Fuentes de elicitación del Sprint 3**
 
-Los requisitos RF-15 a RF-27, RNF-07 y RNF-08 surgen de las observaciones recibidas en el Sprint 3:
+Los requisitos RF-15 a RF-27, RNF-07 y RNF-08 (RF-26 y RF-27 se descartaron después por no aplicar) surgen de las observaciones recibidas en el Sprint 3:
 
 * **Docente:** informe de evaluación del 18/11/2026 (paginación, exportación CSV por rol, registro de consultas, pruebas y revisión por pull request).
 * **Párroco, ingenieros de la parroquia y marketing:** reuniones de validación del prototipo de la semana del 16/11/2026, según el Segundo Informe de Avance.
@@ -212,7 +212,7 @@ Según el Segundo Informe de Avance (secciones 3 y 9):
 
 | Fecha | Reunión | Asistentes | Acuerdos (requisitos que originó) |
 | ----- | ----- | ----- | ----- |
-| 17/11/2026 | Presentación del avance a la parroquia | Padre Gregorio (párroco); MSc. Ángel Ávila e Ing. Luis Salinas (sistemas de la parroquia); Ian Coaquira (CodeForge, presentó el avance) | Aprobaron el avance y pidieron: detalle por fecha en el calendario (RF-17); observaciones anónimas a proclamas con contacto privado (RF-18); información y fotos de los novios (RF-19); sacramentos y grupos personalizables (RF-20); boletines en vista superpuesta (RF-21); jerarquía Parroquia → Capilla → Comunidad (RF-23); página por grupo con contacto (RF-24); nuevo rol para grupos (RF-25); secciones «Conoce el templo» y «Anécdotas» (RF-26, RF-27); menú flotante con los botones principales (RNF-08). |
+| 17/11/2026 | Presentación del avance a la parroquia | Padre Gregorio (párroco); MSc. Ángel Ávila e Ing. Luis Salinas (sistemas de la parroquia); Ian Coaquira (CodeForge, presentó el avance) | Aprobaron el avance y pidieron: detalle por fecha en el calendario (RF-17); observaciones anónimas a proclamas con contacto privado (RF-18); información y fotos de los novios (RF-19); sacramentos y grupos personalizables (RF-20); boletines en vista superpuesta (RF-21); jerarquía Parroquia → Capilla → Comunidad (RF-23); página por grupo con contacto (RF-24); nuevo rol para grupos (RF-25); secciones «Conoce el templo» y «Anécdotas» (RF-26, RF-27, descartadas después por no aplicar); menú flotante con los botones principales (RNF-08). |
 | 18/11/2026 | Reunión con el equipo de marketing de la parroquia | Equipo de marketing de la parroquia; Ian Coaquira (CodeForge) | Buscador global (RF-22); ajustes de navegación (redundancia en horarios de misa, menú hamburguesa poco visible); el cambio de tipografía queda a confirmación de marketing. |
 | 18/11/2026 | Informe de evaluación del docente | Ing. M. Sc. Miguel Angel Pacheco Arteaga | Paginación en servidor y filtros (RF-15); exportación CSV por rol (RF-16); registro de consultas (RNF-07); pruebas y revisión por pull request. |
 

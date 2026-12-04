@@ -7,7 +7,7 @@ Mapeo bidireccional que conecta cada requisito del [SRS v1.1](../srs/SRS_v1.1_IS
 **Convenciones:**
 * Las rutas de código y de pruebas son relativas a la raíz del repositorio. «Integración» = `backend/tests/integracion/`; «Unitaria» = `backend/tests/unit/`; «Frontend» = pruebas de Vitest en `frontend/src/`; «E2E» = `frontend/e2e/` (Playwright, contra la API real con PostgreSQL y Redis).
 * Los componentes usan los nombres del C4 v2: contenedores (SPA web, API REST, Base de datos, Caché, Oracle Cloud Object Storage + CDN) y componentes del C3 dentro de la API REST (`API REST › nombre`).
-* Estado: Implementado / Implementado parcialmente / Pospuesto (fuera de la v2.0) / Planificado / Fuera de alcance.
+* Estado: Implementado / Implementado parcialmente / Pospuesto (fuera de la v2.0) / Planificado / Descartado (no aplica) / Fuera de alcance.
 
 ## 1. Requisitos funcionales
 
@@ -38,8 +38,8 @@ Mapeo bidireccional que conecta cada requisito del [SRS v1.1](../srs/SRS_v1.1_IS
 | RF-23 | Ingenieros de la parroquia | PAR-171 | API REST › Sedes y jerarquía; SPA web | Clases del dominio (Sede.sede_padre_id) | `backend/src/services/adminSedes.service.js`, `backend/src/services/sedes.service.js`, `database/migrations/009_jerarquia_sedes.sql`, `frontend/src/pages/ComunidadesPagina.jsx`, `frontend/src/admin/contenido/sedes/Sedes.jsx` | Integración: `backend/tests/integracion/sedes-jerarquia.test.js`, `backend/tests/integracion/sprint3-privacidad-jerarquia.test.js`. Frontend: `frontend/src/admin/contenido/sedes/SedesJerarquia.test.jsx`, `frontend/src/pages/ComunidadesPagina.test.jsx`. E2E: `frontend/e2e/jerarquia-sedes.spec.js` | Implementado |
 | RF-24 | Ingenieros de la parroquia | PAR-172 | API REST › Grupos pastorales y coordinador; SPA web | Clases del dominio (Comunidad: GrupoPastoral) | `backend/src/services/gruposPastorales.service.js`, `backend/src/controllers/contenidoPastoral.controller.js`, `database/migrations/011_pagina_grupo_pastoral.sql`, `frontend/src/pages/GrupoDetalle.jsx` | Integración: `backend/tests/integracion/grupos-detalle.test.js`. Frontend: `frontend/src/pages/GrupoDetalle.test.jsx`. E2E: `frontend/e2e/grupos-detalle.spec.js` | Implementado |
 | RF-25 | Ingenieros de la parroquia | PAR-173 | API REST › Autenticación y RBAC; API REST › Grupos pastorales y coordinador; API REST › Publicaciones / CMS | Clases del dominio (UsuarioGrupoPastoral); Secuencia de exportación CSV (403 al Coordinador) | `backend/src/middlewares/autorizar.js`, `backend/src/utils/accionesPublicacion.js`, `database/migrations/015_coordinador_grupo.sql`, `frontend/src/admin/permisos/matriz.js` | Integración: `backend/tests/integracion/coordinador-grupos.test.js`. Frontend: `frontend/src/admin/permisos/coordinadorPanel.test.jsx`. E2E: `frontend/e2e/coordinador-grupos.spec.js` | Implementado |
-| RF-26 | Ingenieros de la parroquia | PAR-156 (épica, sin historia propia) | Por definir | — | — (no existe en el código) | — | Planificado |
-| RF-27 | Ingenieros de la parroquia | PAR-156 (épica, sin historia propia) | Por definir | — | — (no existe en el código) | — | Planificado |
+| RF-26 | Ingenieros de la parroquia | — | — | — | — (no se construyó) | — | Descartado (no aplica) |
+| RF-27 | Ingenieros de la parroquia | — | — | — | — (no se construyó) | — | Descartado (no aplica) |
 
 ## 2. Requisitos no funcionales
 
