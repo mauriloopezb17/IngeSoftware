@@ -82,6 +82,9 @@ export default function SeccionContrasena() {
       <h2 id={idTitulo} className="text-lg font-semibold text-ink">
         Contraseña
       </h2>
+      <p className="mt-1 text-sm text-muted">
+        Al cambiarla se cerrará tu sesión en los demás dispositivos.
+      </p>
 
       <form onSubmit={enviar} noValidate className="mt-4 flex flex-col gap-4">
         {errorGeneral && (

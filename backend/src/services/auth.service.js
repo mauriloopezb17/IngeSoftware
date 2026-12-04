@@ -203,7 +203,7 @@ export async function restablecerContrasenaPorEnlace(
       ]);
     }
 
-    const hashActual = await usuarios.obtenerHashContrasena(id);
+    const hashActual = await usuarios.obtenerHashContrasena(id, db);
     await usuarios.actualizarContrasena(id, hashNuevo, db);
     await usuarios.cerrarSesiones(id, db);
     await tokensCuentaModel.anularActivos(id, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA, db);

@@ -37,8 +37,8 @@ export async function buscarPorId(id) {
   return rows[0];
 }
 
-export async function obtenerHashContrasena(id) {
-  const { rows } = await consultar('SELECT hash_contrasena FROM usuario WHERE id = $1', [id]);
+export async function obtenerHashContrasena(id, db = { consultar }) {
+  const { rows } = await db.consultar('SELECT hash_contrasena FROM usuario WHERE id = $1', [id]);
   return rows[0]?.hash_contrasena;
 }
 
