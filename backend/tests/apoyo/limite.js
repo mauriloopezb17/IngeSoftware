@@ -4,6 +4,6 @@ import { obtenerRedis } from '../../src/db/redis.js';
 
 export async function limpiarContadoresDeIntentos() {
   const redis = obtenerRedis();
-  const claves = await redis.keys('auth:fallos:*');
+  const claves = await redis.keys('auth:*');
   if (claves.length > 0) await redis.del(...claves);
 }

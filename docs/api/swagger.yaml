@@ -1762,6 +1762,8 @@ paths:
       description: |
         Permite al usuario autenticado cambiar su propia contraseña.
         Comparte el límite de intentos fallidos del inicio de sesión.
+        Al guardar, cierra las sesiones abiertas en otros dispositivos y renueva
+        la cookie de la sesión actual.
       tags:
         - Sesión
       security:
@@ -1777,12 +1779,16 @@ paths:
               contrasenaNueva: ContrasenaNuevaDeEjemplo2026!
       responses:
         "204":
-          description: Contraseña actualizada correctamente.
+          description: Contraseña actualizada correctamente. Renueva la cookie actual y cierra las demás sesiones.
           headers:
             Cache-Control:
               schema:
                 type: string
                 example: no-store
+            Set-Cookie:
+              description: Nueva cookie `parroquia_sesion` para mantener abierta solo la sesión actual.
+              schema:
+                type: string
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -1794,7 +1800,116 @@ paths:
   # <<< sesion <<<
 
   # >>> sesion-recuperacion (dueño: B) >>>
-  # (vacío: lo completa B tras fusionarse A)
+  /auth/recuperar-contrasena:
+    post:
+      operationId: solicitarRecuperacionContrasena
+      summary: Solicitar enlace para restablecer contraseña
+      description: |
+        Envía por correo un enlace de un solo uso válido por **30 minutos** si la
+        cuenta existe y está activa. La respuesta es siempre idéntica para no
+        revelar qué correos están registrados. Límite de **3 solicitudes por hora**
+        por correo y **10 por hora** por IP.
+      tags:
+        - Recuperación y cuenta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoRecuperarContrasena"
+            example:
+              correo: secretaria.ejemplo@parroquia.test
+      responses:
+        "202":
+          description: Solicitud aceptada; si el correo está registrado y activo, recibirá el enlace.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaRecuperacionContrasena"
+              example:
+                datos:
+                  mensaje: Si el correo está registrado, te enviamos un enlace para elegir una contraseña nueva. Revisa también la carpeta de spam.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /auth/restablecer-contrasena/validar:
+    post:
+      operationId: validarEnlaceRecuperacion
+      summary: Comprobar si un enlace de recuperación es válido
+      description: |
+        Verifica si el token recibido en el fragmento del enlace existe, no fue
+        usado y sigue vigente, sin consumirlo.
+      tags:
+        - Recuperación y cuenta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoValidarTokenRecuperacion"
+            example:
+              token: token-de-recuperacion-de-ejemplo-123456
+      responses:
+        "200":
+          description: Resultado de la verificación del enlace.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaValidarTokenRecuperacion"
+              example:
+                datos:
+                  valido: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+
+  /auth/restablecer-contrasena:
+    post:
+      operationId: restablecerContrasenaPorEnlace
+      summary: Elegir una contraseña nueva con un enlace de recuperación
+      description: |
+        Consume el enlace de un solo uso, actualiza la contraseña, cierra **todas**
+        las sesiones abiertas de la cuenta, registra el cambio en la bitácora y
+        envía un correo de confirmación. Límite de **20 intentos cada 15 minutos** por IP.
+      tags:
+        - Recuperación y cuenta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoRestablecerContrasena"
+            example:
+              token: token-de-recuperacion-de-ejemplo-123456
+              contrasenaNueva: ContrasenaNuevaDeEjemplo2026!
+      responses:
+        "204":
+          description: Contraseña restablecida y sesiones anteriores cerradas.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
   # <<< sesion-recuperacion <<<
 
   # >>> sesion-cuenta (dueño: C) >>>
@@ -3000,7 +3115,70 @@ components:
     # <<< sesion <<<
 
     # >>> sesion-recuperacion (dueño: B) >>>
-    # (vacío: lo completa B tras fusionarse A)
+    CuerpoRecuperarContrasena:
+      type: object
+      additionalProperties: false
+      required:
+        - correo
+      properties:
+        correo:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 120
+
+    CuerpoValidarTokenRecuperacion:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    CuerpoRestablecerContrasena:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - contrasenaNueva
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+        contrasenaNueva:
+          type: string
+          minLength: 10
+          maxLength: 200
+
+    RespuestaRecuperacionContrasena:
+      type: object
+      required:
+        - datos
+      properties:
+        datos:
+          type: object
+          required:
+            - mensaje
+          properties:
+            mensaje:
+              type: string
+
+    RespuestaValidarTokenRecuperacion:
+      type: object
+      required:
+        - datos
+      properties:
+        datos:
+          type: object
+          required:
+            - valido
+          properties:
+            valido:
+              type: boolean
     # <<< sesion-recuperacion <<<
 
     # >>> sesion-cuenta (dueño: C) >>>

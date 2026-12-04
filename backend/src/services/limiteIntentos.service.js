@@ -122,3 +122,85 @@ export async function conLimiteDeIntentos({ ip, correo, log }, tarea, esFallo) {
     throw error;
   }
 }
+
+export const MAXIMO_RECUPERACION_POR_CORREO = 3;
+export const MAXIMO_RECUPERACION_POR_IP = 10;
+export const VENTANA_RECUPERACION_SEGUNDOS = 60 * 60;
+export const MAXIMO_RESTABLECIMIENTO_POR_IP = 20;
+
+async function exigirYRegistrarLimites(reglas, log, mensajeErrorRedis) {
+  const segundos = await sinFallarPorRedis(
+    async () => {
+      const redis = obtenerRedis();
+      const pipeline = redis.pipeline();
+      for (const { clave } of reglas) {
+        pipeline.get(clave).pttl(clave);
+      }
+      const resultados = await pipeline.exec();
+      for (const [error] of resultados) {
+        if (error) throw error;
+      }
+
+      let maxEspera = 0;
+      for (let i = 0; i < reglas.length; i += 1) {
+        const [, valor] = resultados[i * 2];
+        const [, ttlMs] = resultados[i * 2 + 1];
+        const { limite, ventana } = reglas[i];
+        if (Number(valor) >= limite) {
+          const espera = Math.ceil(Math.max(ttlMs, 0) / 1000) || ventana;
+          maxEspera = Math.max(maxEspera, espera);
+        }
+      }
+      if (maxEspera > 0) return maxEspera;
+
+      for (const { clave, ventana } of reglas) {
+        await redis.eval(SCRIPT_REGISTRAR_FALLO, 1, clave, ventana);
+      }
+      return 0;
+    },
+    log,
+    mensajeErrorRedis,
+  );
+
+  if (segundos > 0) {
+    throw ErrorApp.demasiadasSolicitudes(mensajeDeEspera(segundos), segundos);
+  }
+}
+
+export async function exigirYRegistrarPedidoRecuperacion({ ip, correo }, log) {
+  const huella = createHash('sha256').update(correo.toLowerCase()).digest('hex').slice(0, 32);
+  const ipTexto = ip ?? 'desconocida';
+
+  await exigirYRegistrarLimites(
+    [
+      {
+        clave: `auth:recuperacion:correo:${huella}`,
+        limite: MAXIMO_RECUPERACION_POR_CORREO,
+        ventana: VENTANA_RECUPERACION_SEGUNDOS,
+      },
+      {
+        clave: `auth:recuperacion:ip:${ipTexto}`,
+        limite: MAXIMO_RECUPERACION_POR_IP,
+        ventana: VENTANA_RECUPERACION_SEGUNDOS,
+      },
+    ],
+    log,
+    'Redis no responde; no se aplica el límite de solicitudes de recuperación',
+  );
+}
+
+export async function exigirYRegistrarIntentoRestablecimiento({ ip }, log) {
+  const ipTexto = ip ?? 'desconocida';
+
+  await exigirYRegistrarLimites(
+    [
+      {
+        clave: `auth:restablecimiento:ip:${ipTexto}`,
+        limite: MAXIMO_RESTABLECIMIENTO_POR_IP,
+        ventana: VENTANA_SEGUNDOS,
+      },
+    ],
+    log,
+    'Redis no responde; no se aplica el límite de intentos de restablecimiento',
+  );
+}

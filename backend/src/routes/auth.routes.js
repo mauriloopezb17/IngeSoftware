@@ -4,12 +4,21 @@
 //   GET   /api/auth/yo
 //   PATCH /api/auth/yo
 //   POST  /api/auth/cambiar-contrasena
+//   POST  /api/auth/recuperar-contrasena
+//   POST  /api/auth/restablecer-contrasena/validar
+//   POST  /api/auth/restablecer-contrasena
 import { Router } from 'express';
 import * as auth from '../controllers/auth.controller.js';
 import * as cuenta from '../controllers/cuenta.controller.js';
 import { autenticar } from '../middlewares/autenticar.js';
 import { validar } from '../middlewares/validar.js';
-import { cuerpoCambiarContrasena, cuerpoLogin } from '../validacion/auth.js';
+import {
+  cuerpoCambiarContrasena,
+  cuerpoLogin,
+  cuerpoRecuperarContrasena,
+  cuerpoRestablecerContrasena,
+  cuerpoValidarTokenRecuperacion,
+} from '../validacion/auth.js';
 import { cuerpoEditarCuenta } from '../validacion/cuenta.js';
 
 const router = Router();
@@ -23,6 +32,23 @@ router.post(
   autenticar,
   validar({ body: cuerpoCambiarContrasena }),
   auth.cambiarContrasena,
+);
+
+// Bloque B (ola 1): recuperación de contraseña por correo
+router.post(
+  '/recuperar-contrasena',
+  validar({ body: cuerpoRecuperarContrasena }),
+  auth.recuperarContrasena,
+);
+router.post(
+  '/restablecer-contrasena/validar',
+  validar({ body: cuerpoValidarTokenRecuperacion }),
+  auth.validarTokenRecuperacion,
+);
+router.post(
+  '/restablecer-contrasena',
+  validar({ body: cuerpoRestablecerContrasena }),
+  auth.restablecerContrasena,
 );
 
 export default router;

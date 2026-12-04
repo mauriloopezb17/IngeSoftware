@@ -1,0 +1,161 @@
+// Plantillas de correo en HTML (estilos en línea con la marca de la parroquia) y texto plano.
+// Todo dato variable se escapa antes de insertarlo en el HTML.
+
+const COLORES = Object.freeze({
+  gold: '#ECB51C',
+  ink: '#231F1E',
+  white: '#FFFFFF',
+  cream: '#F7F3EC',
+  sand: '#EAE2D6',
+  muted: '#6B625D',
+});
+
+export function escaparHtml(valor) {
+  return String(valor ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatearFechaBolivia(fecha = new Date()) {
+  const instante = fecha instanceof Date ? fecha : new Date(fecha);
+  return new Intl.DateTimeFormat('es-BO', {
+    timeZone: 'America/La_Paz',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(instante);
+}
+
+function envolverHtml({ titulo, cuerpoHtml }) {
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <meta name="supported-color-schemes" content="light" />
+  <title>${escaparHtml(titulo)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:${COLORES.cream};color:${COLORES.ink};font-family:'Montserrat',Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${COLORES.cream};padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:${COLORES.white};border:1px solid ${COLORES.sand};border-radius:4px;overflow:hidden;">
+          <tr>
+            <td style="background-color:${COLORES.ink};padding:24px 28px;border-bottom:3px solid ${COLORES.gold};">
+              <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${COLORES.gold};font-weight:600;">
+                Misioneros Pasionistas · Obrajes, La Paz
+              </p>
+              <h1 style="margin:6px 0 0 0;font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;line-height:1.2;font-weight:600;color:${COLORES.white};">
+                Parroquia Señor de la Exaltación
+              </h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;background-color:${COLORES.white};color:${COLORES.ink};font-size:15px;line-height:1.6;">
+              ${cuerpoHtml}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 28px;background-color:${COLORES.cream};border-top:1px solid ${COLORES.sand};font-size:12px;line-height:1.5;color:${COLORES.muted};">
+              Mensaje automático del panel de gestión de la Parroquia Señor de la Exaltación. No respondas a este correo.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export function recuperarContrasena({ nombreCompleto, enlace }) {
+  const nombreSeguro = escaparHtml(nombreCompleto || 'usuario');
+  const enlaceSeguro = escaparHtml(enlace);
+  const asunto = 'Restablecer contraseña · Parroquia Señor de la Exaltación';
+
+  const cuerpoHtml = `
+    <p style="margin:0 0 16px 0;">Hola, <strong>${nombreSeguro}</strong>:</p>
+    <p style="margin:0 0 16px 0;">
+      Recibimos una solicitud para elegir una contraseña nueva para tu cuenta del panel de gestión.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
+      <tr>
+        <td style="background-color:${COLORES.gold};border-radius:3px;">
+          <a href="${enlaceSeguro}" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:600;color:${COLORES.ink};text-decoration:none;">
+            Elegir una contraseña nueva
+          </a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0 0 12px 0;font-size:14px;color:${COLORES.muted};">
+      Este enlace es de un solo uso y es válido durante <strong>30 minutos</strong>.
+    </p>
+    <p style="margin:0 0 12px 0;font-size:14px;color:${COLORES.muted};">
+      Si el botón no funciona, copia y pega este enlace en tu navegador:<br />
+      <span style="word-break:break-all;color:${COLORES.ink};">${enlaceSeguro}</span>
+    </p>
+    <p style="margin:16px 0 0 0;font-size:14px;color:${COLORES.muted};">
+      Si no lo pediste, ignora este correo; tu contraseña actual seguirá funcionando.
+    </p>`;
+
+  const texto = [
+    `Hola, ${nombreCompleto || 'usuario'}:`,
+    '',
+    'Recibimos una solicitud para elegir una contraseña nueva para tu cuenta del panel de gestión de la Parroquia Señor de la Exaltación.',
+    '',
+    `Abre este enlace para continuar (válido durante 30 minutos, de un solo uso):`,
+    enlace,
+    '',
+    'Si no lo pediste, ignora este correo; tu contraseña actual seguirá funcionando.',
+  ].join('\n');
+
+  return {
+    plantilla: 'recuperarContrasena',
+    asunto,
+    html: envolverHtml({ titulo: asunto, cuerpoHtml }),
+    texto,
+  };
+}
+
+export function contrasenaCambiada({ nombreCompleto, fecha = new Date() }) {
+  const nombreSeguro = escaparHtml(nombreCompleto || 'usuario');
+  const fechaBolivia = formatearFechaBolivia(fecha);
+  const fechaSegura = escaparHtml(fechaBolivia);
+  const asunto = 'Tu contraseña se cambió · Parroquia Señor de la Exaltación';
+
+  const cuerpoHtml = `
+    <p style="margin:0 0 16px 0;">Hola, <strong>${nombreSeguro}</strong>:</p>
+    <p style="margin:0 0 16px 0;">
+      Te confirmamos que la contraseña de tu cuenta en el panel de gestión fue cambiada el
+      <strong>${fechaSegura}</strong> (hora de Bolivia).
+    </p>
+    <p style="margin:0 0 16px 0;font-size:14px;color:${COLORES.muted};">
+      Por seguridad, todas las sesiones abiertas anteriormente fueron cerradas.
+    </p>
+    <p style="margin:16px 0 0 0;padding:12px 16px;background-color:${COLORES.cream};border-left:3px solid ${COLORES.gold};font-size:14px;color:${COLORES.ink};">
+      Si no fuiste tú, avisa al administrador de la parroquia de inmediato.
+    </p>`;
+
+  const texto = [
+    `Hola, ${nombreCompleto || 'usuario'}:`,
+    '',
+    `Te confirmamos que la contraseña de tu cuenta en el panel de gestión de la Parroquia Señor de la Exaltación fue cambiada el ${fechaBolivia} (hora de Bolivia).`,
+    '',
+    'Por seguridad, todas las sesiones abiertas anteriormente fueron cerradas.',
+    'Si no fuiste tú, avisa al administrador de la parroquia de inmediato.',
+  ].join('\n');
+
+  return {
+    plantilla: 'contrasenaCambiada',
+    asunto,
+    html: envolverHtml({ titulo: asunto, cuerpoHtml }),
+    texto,
+  };
+}

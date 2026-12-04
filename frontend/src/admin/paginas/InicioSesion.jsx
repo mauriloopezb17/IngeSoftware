@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 
 import logoBlanco from '../../assets/parroquia/logos/logo-horizontal-blanco.svg';
@@ -189,6 +189,15 @@ export default function InicioSesion() {
                   </button>
                 }
               />
+
+              <div className="flex justify-end">
+                <Link
+                  to="/admin/recuperar-contrasena"
+                  className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline decoration-sand underline-offset-4 transition-colors duration-150 ease-salida hover:decoration-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </div>
 
               <Boton type="submit" variante="primario" cargando={enviando} className="w-full">
                 {enviando ? 'Entrando…' : 'Iniciar sesión'}

@@ -16,6 +16,8 @@ import InicioSesion from './paginas/InicioSesion.jsx';
 import MiCuenta from './cuenta/MiCuenta.jsx';
 import Multimedia from './paginas/Multimedia.jsx';
 import NoEncontrada from './paginas/NoEncontrada.jsx';
+import RecuperarContrasena from './paginas/RecuperarContrasena.jsx';
+import RestablecerContrasena from './paginas/RestablecerContrasena.jsx';
 import { pantallasPublicaciones } from './publicaciones/pantallas.jsx';
 import { SECCIONES } from './rutas.js';
 import { SesionProvider } from './sesion/SesionProvider.jsx';
@@ -51,6 +53,8 @@ function AdminApp() {
         <ProveedorToasts>
           <Routes>
             <Route path="login" element={<InicioSesion />} />
+            <Route path="recuperar-contrasena" element={<RecuperarContrasena />} />
+            <Route path="restablecer-contrasena" element={<RestablecerContrasena />} />
             <Route element={<RutaProtegida />}>
               <Route element={<LayoutPanel />}>
                 <Route index element={<Navigate to="inicio" replace />} />
