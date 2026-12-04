@@ -120,6 +120,11 @@ describe('GET /api/admin/usuarios y GET /api/admin/usuarios/:id', () => {
             : { id: expect.any(Number), nombre: expect.any(String), slug: expect.any(String) },
         gruposAsignados: expect.any(Array),
         activo: expect.any(Boolean),
+        estadoAcceso: expect.stringMatching(/^(ACTIVA|INVITACION_PENDIENTE|INVITACION_VENCIDA)$/),
+        dosPasos: {
+          activa: expect.any(Boolean),
+          exigida: expect.any(Boolean),
+        },
         fechaUltimoAcceso: u.fechaUltimoAcceso === null ? null : expect.any(String),
         fechaCreacion: expect.any(String),
       });

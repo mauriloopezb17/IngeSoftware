@@ -1,6 +1,8 @@
 // Gestión de usuarios en el panel CMS (docs/api/admin.md, sección 14). Solo Administrador.
+import { randomBytes } from 'node:crypto';
+import { obtenerEntorno } from '../config/entorno.js';
 import { ROLES } from '../constantes/catalogos.js';
-import { transaccion } from '../db/index.js';
+import { consultar, transaccion } from '../db/index.js';
 import { ErrorApp } from '../errores/ErrorApp.js';
 import * as tokensCuentaModel from '../models/tokensCuenta.model.js';
 import * as modelo from '../models/usuarios.model.js';
@@ -9,12 +11,35 @@ import { hashearContrasena } from '../utils/contrasenas.js';
 import { formatearFechaHora } from '../utils/formato.js';
 import { armarPaginacion, desplazamiento } from '../utils/paginacion.js';
 import { registrarCambio } from './bitacora.service.js';
-import { PROPOSITOS_TOKEN } from './tokensCuenta.service.js';
+import { enviarCorreo } from './correo.service.js';
+import { exigirYRegistrarEnvioEnlaceUsuario } from './limiteIntentos.service.js';
+import { invitacion, recuperarContrasena } from './plantillasCorreo.js';
+import { PROPOSITOS_TOKEN, crearEnlace } from './tokensCuenta.service.js';
+
+const DURACION_INVITACION_SEG = 72 * 60 * 60;
+const DURACION_ENLACE_RECUPERACION_SEG = 30 * 60;
 
 async function anularTodosLosTokens(usuarioId, db) {
   for (const proposito of Object.values(PROPOSITOS_TOKEN)) {
     await tokensCuentaModel.anularActivos(usuarioId, proposito, db);
   }
+}
+
+function exigirCorreoHabilitado() {
+  if (obtenerEntorno().correo.transporte === 'desactivado') {
+    throw ErrorApp.servicioNoDisponible('El envío de correos no está configurado.');
+  }
+}
+
+async function nombreSedeDe(sedeId, db = { consultar }) {
+  if (!sedeId) return null;
+  const { rows } = await db.consultar('SELECT nombre FROM sede WHERE id = $1', [sedeId]);
+  return rows[0]?.nombre ?? null;
+}
+
+function estadoAccesoDe(fila) {
+  if (fila.cuenta_activada_en) return 'ACTIVA';
+  return fila.tiene_invitacion_vigente ? 'INVITACION_PENDIENTE' : 'INVITACION_VENCIDA';
 }
 
 function aUsuarioAdmin(fila, gruposAsignados = []) {
@@ -30,6 +55,11 @@ function aUsuarioAdmin(fila, gruposAsignados = []) {
       : null,
     gruposAsignados,
     activo: fila.activo,
+    estadoAcceso: estadoAccesoDe(fila),
+    dosPasos: {
+      activa: Boolean(fila.dos_pasos),
+      exigida: Boolean(fila.dos_pasos_exigido),
+    },
     fechaUltimoAcceso: formatearFechaHora(fila.fecha_ultimo_acceso),
     fechaCreacion: formatearFechaHora(fila.fecha_creacion),
   };
@@ -100,6 +130,7 @@ export async function listarUsuarios(consulta) {
     rolNombres,
     sedeSlug: consulta.sede,
     activo: consulta.activo,
+    estadoAcceso: consulta.estadoAcceso,
     patron,
     sinAcentos: sinAcentosSql,
     orden: consulta.orden,
@@ -126,7 +157,11 @@ export async function obtenerUsuario(id) {
   return aUsuarioAdmin(fila, grupos);
 }
 
-export async function crearUsuario(datos, contexto) {
+export async function crearUsuario(datos, contexto, invitadoPorNombre) {
+  if (datos.enviarInvitacion) {
+    exigirCorreoHabilitado();
+  }
+
   exigirSedeSiCorresponde(datos.rol, datos.sedeId);
 
   if (datos.sedeId !== null && !(await modelo.existeSede(datos.sedeId))) {
@@ -139,7 +174,10 @@ export async function crearUsuario(datos, contexto) {
     throw ErrorApp.conflicto('Ya existe un usuario registrado con ese correo electrónico.');
   }
 
-  const hashContrasena = await hashearContrasena(datos.contrasena);
+  const clavePlana = datos.enviarInvitacion
+    ? randomBytes(32).toString('base64url')
+    : datos.contrasena;
+  const hashContrasena = await hashearContrasena(clavePlana);
   const rolNombre = ROLES.nombreDe(datos.rol);
 
   let idCreado;
@@ -165,6 +203,7 @@ export async function crearUsuario(datos, contexto) {
           cargo: datos.cargo,
           hashContrasena,
           activo: datos.activo,
+          cuentaActivada: !datos.enviarInvitacion,
         },
         db,
       );
@@ -177,6 +216,26 @@ export async function crearUsuario(datos, contexto) {
         accion: 'INSERT',
         nuevo: fila,
       });
+
+      if (datos.enviarInvitacion) {
+        const valor = await crearEnlace(
+          fila.id,
+          PROPOSITOS_TOKEN.INVITACION,
+          DURACION_INVITACION_SEG,
+          db,
+        );
+        const sedeNombre = await nombreSedeDe(fila.sede_id, db);
+        const enlace = `${obtenerEntorno().urlFrontend}/admin/activar-cuenta#token=${valor}`;
+        const plantilla = invitacion({
+          nombreCompleto: fila.nombre_completo,
+          invitadoPor: invitadoPorNombre,
+          rolNombre,
+          sedeNombre,
+          enlace,
+        });
+        await enviarCorreo({ para: fila.correo, ...plantilla });
+      }
+
       return fila.id;
     });
   } catch (err) {
@@ -187,6 +246,11 @@ export async function crearUsuario(datos, contexto) {
 }
 
 export async function actualizarUsuario(usuarioActual, id, datos, contexto) {
+  if (datos.dosPasosExigido === true && obtenerEntorno().correo.transporte === 'desactivado') {
+    throw ErrorApp.conflicto(
+      'No puedes exigir la verificación en dos pasos porque el envío de correos no está configurado.',
+    );
+  }
   if (
     datos.sedeId !== undefined &&
     datos.sedeId !== null &&
@@ -261,6 +325,7 @@ export async function actualizarUsuario(usuarioActual, id, datos, contexto) {
           telefono: datos.telefono,
           cargo: datos.cargo,
           activo: datos.activo,
+          dosPasosExigido: datos.dosPasosExigido,
         },
         db,
       );
@@ -312,4 +377,66 @@ export async function restablecerContrasena(id, contrasenaNueva, contexto) {
       nuevo: { hash_contrasena: hashNuevo },
     });
   });
+}
+
+export function obtenerConfiguracion() {
+  return {
+    correoHabilitado: obtenerEntorno().correo.transporte !== 'desactivado',
+  };
+}
+
+export async function reenviarInvitacion(id, invitadoPorNombre) {
+  exigirCorreoHabilitado();
+
+  await transaccion(async (db) => {
+    const fila = await modelo.filaParaModificar(id, db);
+    if (!fila) throw ErrorApp.noEncontrado('El usuario no existe.');
+    if (fila.cuenta_activada_en !== null) {
+      throw ErrorApp.conflicto('Esta cuenta ya está activada.');
+    }
+    if (!fila.activo) {
+      throw ErrorApp.conflicto('No puedes reenviar una invitación a una cuenta inactiva.');
+    }
+
+    const valor = await crearEnlace(
+      fila.id,
+      PROPOSITOS_TOKEN.INVITACION,
+      DURACION_INVITACION_SEG,
+      db,
+    );
+    const sedeNombre = await nombreSedeDe(fila.sede_id, db);
+    const enlace = `${obtenerEntorno().urlFrontend}/admin/activar-cuenta#token=${valor}`;
+    const plantilla = invitacion({
+      nombreCompleto: fila.nombre_completo,
+      invitadoPor: invitadoPorNombre,
+      rolNombre: fila.rol_nombre,
+      sedeNombre,
+      enlace,
+    });
+    await enviarCorreo({ para: fila.correo, ...plantilla });
+  });
+}
+
+export async function enviarEnlaceContrasena(id, log) {
+  exigirCorreoHabilitado();
+
+  const usuario = await modelo.buscarPorId(id);
+  if (!usuario) throw ErrorApp.noEncontrado('El usuario no existe.');
+  if (!usuario.activo) {
+    throw ErrorApp.conflicto('No puedes enviar un enlace a una cuenta inactiva.');
+  }
+
+  await exigirYRegistrarEnvioEnlaceUsuario({ usuarioId: id }, log);
+
+  const valor = await crearEnlace(
+    id,
+    PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA,
+    DURACION_ENLACE_RECUPERACION_SEG,
+  );
+  const enlace = `${obtenerEntorno().urlFrontend}/admin/restablecer-contrasena#token=${valor}`;
+  const plantilla = recuperarContrasena({
+    nombreCompleto: usuario.nombre_completo,
+    enlace,
+  });
+  await enviarCorreo({ para: usuario.correo, ...plantilla });
 }

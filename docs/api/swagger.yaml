@@ -1913,7 +1913,98 @@ paths:
   # <<< sesion-recuperacion <<<
 
   # >>> sesion-cuenta (dueño: C) >>>
-  # (vacío: lo completa C tras fusionarse A)
+  /auth/activar-cuenta/validar:
+    post:
+      operationId: validarInvitacionCuenta
+      summary: Validar enlace de activación por invitación
+      description: Comprueba sin consumirlo si un enlace de invitación está vigente y la cuenta está activa.
+      tags:
+        - Recuperación y cuenta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoValidarTokenInvitacion"
+            example:
+              token: token-de-invitacion-de-ejemplo
+      responses:
+        "200":
+          description: Resultado de la validación del enlace.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaValidarTokenRecuperacion"
+              example:
+                datos:
+                  valido: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+
+  /auth/activar-cuenta:
+    post:
+      operationId: activarCuentaPorInvitacion
+      summary: Activar cuenta invitada y elegir contraseña
+      description: |
+        Activa la cuenta con la contraseña elegida por la persona, anula los demás enlaces
+        pendientes y abre la sesión directamente mediante la cookie `parroquia_sesion`.
+      tags:
+        - Recuperación y cuenta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoActivarCuenta"
+            example:
+              token: token-de-invitacion-de-ejemplo
+              contrasenaNueva: ContrasenaDeEjemplo2026!
+      responses:
+        "200":
+          description: Cuenta activada y sesión iniciada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioSesion"
+              example:
+                datos:
+                  id: 6
+                  nombreCompleto: Usuario Invitado (de ejemplo)
+                  correo: invitado@ejemplo.test
+                  telefono: null
+                  cargo: Secretaria parroquial (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  permisos:
+                    - avisos.gestionar
+                    - eventos.gestionar
+                  fechaUltimoAcceso: "2026-12-04T10:00:00-04:00"
+                  sesionExpiraEn: "2026-12-04T18:00:00-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
   # <<< sesion-cuenta <<<
 
   # >>> panel-contenido (dueño: A) >>>
@@ -1925,7 +2016,461 @@ paths:
   # <<< panel-administracion <<<
 
   # >>> panel-usuarios (dueño: C) >>>
-  # (vacío: lo completa C)
+  /admin/usuarios:
+    get:
+      operationId: listarUsuarios
+      summary: Listar usuarios del panel
+      description: |
+        Lista los usuarios del panel con paginación y filtros. El Párroco solo consulta los de su sede.
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+        - usuarios.exportar
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+        - $ref: "#/components/parameters/Buscar"
+        - name: rol
+          in: query
+          description: Códigos de rol separados por comas.
+          schema:
+            type: string
+            example: SECRETARIA,MARKETING
+        - name: sede
+          in: query
+          description: Slug de la sede.
+          schema:
+            type: string
+            example: parroquia-central
+        - name: activo
+          in: query
+          description: Filtrar por estado activo (`true` o `false`).
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: estadoAcceso
+          in: query
+          description: Filtrar por estado de activación.
+          schema:
+            type: string
+            enum: [ACTIVA, INVITACION_PENDIENTE, INVITACION_VENCIDA]
+        - name: orden
+          in: query
+          schema:
+            type: string
+            enum: [nombreCompleto, -nombreCompleto]
+            default: nombreCompleto
+      responses:
+        "200":
+          description: Listado paginado de usuarios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UsuarioAdmin"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 3
+                    nombreCompleto: Secretaria (de ejemplo)
+                    correo: secretaria@ejemplo.test
+                    telefono: "+59171234567"
+                    cargo: Secretaria parroquial (de ejemplo)
+                    rol:
+                      codigo: SECRETARIA
+                      nombre: Secretaría
+                    sede:
+                      id: 1
+                      nombre: Parroquia Central (de ejemplo)
+                      slug: parroquia-central
+                    gruposAsignados: []
+                    activo: true
+                    estadoAcceso: ACTIVA
+                    dosPasos:
+                      activa: false
+                      exigida: false
+                    fechaUltimoAcceso: "2026-12-04T09:00:00-04:00"
+                    fechaCreacion: "2026-10-26T10:12:37-04:00"
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    post:
+      operationId: crearUsuario
+      summary: Crear o invitar un usuario del panel
+      description: |
+        Crea una cuenta con contraseña inicial o enviando una invitación por correo electrónico.
+        Debe enviarse exactamente uno de `contrasena` o `enviarInvitacion: true`.
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearUsuario"
+            example:
+              nombreCompleto: María Elena Quispe (de ejemplo)
+              correo: secretaria.nueva@ejemplo.test
+              telefono: "+59171234567"
+              cargo: Secretaria parroquial (de ejemplo)
+              rol: SECRETARIA
+              sedeId: 1
+              enviarInvitacion: true
+              activo: true
+      responses:
+        "201":
+          description: Usuario creado correctamente.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /api/admin/usuarios/10
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioAdmin"
+              example:
+                datos:
+                  id: 10
+                  nombreCompleto: María Elena Quispe (de ejemplo)
+                  correo: secretaria.nueva@ejemplo.test
+                  telefono: "+59171234567"
+                  cargo: Secretaria parroquial (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  gruposAsignados: []
+                  activo: true
+                  estadoAcceso: INVITACION_PENDIENTE
+                  dosPasos:
+                    activa: false
+                    exigida: false
+                  fechaUltimoAcceso: null
+                  fechaCreacion: "2026-12-04T10:15:00-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /admin/usuarios/exportar:
+    get:
+      operationId: exportarUsuariosCsv
+      summary: Exportar listado de usuarios a CSV
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.exportar
+      parameters:
+        - $ref: "#/components/parameters/Buscar"
+        - name: rol
+          in: query
+          schema:
+            type: string
+        - name: sede
+          in: query
+          schema:
+            type: string
+        - name: activo
+          in: query
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: estadoAcceso
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVA, INVITACION_PENDIENTE, INVITACION_VENCIDA]
+        - name: orden
+          in: query
+          schema:
+            type: string
+            enum: [nombreCompleto, -nombreCompleto]
+      responses:
+        "200":
+          description: Archivo CSV con los usuarios filtrados.
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: "ID;Nombre completo;Correo;Cargo;Teléfono;Rol;Sede;Activo;Último acceso;Fecha de creación\n1;Administrador (de ejemplo);admin@ejemplo.test;Administrador;+59171234567;Administrador;Todas (Administrador);Sí;;2026-12-04 10:00:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/usuarios/configuracion:
+    get:
+      operationId: obtenerConfiguracionUsuarios
+      summary: Consultar configuración de correo para usuarios
+      description: Indica si el envío de correos está habilitado para ofrecer invitaciones y verificación en dos pasos.
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      responses:
+        "200":
+          description: Configuración disponible.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: object
+                    required: [correoHabilitado]
+                    properties:
+                      correoHabilitado:
+                        type: boolean
+              example:
+                datos:
+                  correoHabilitado: true
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/usuarios/{id}:
+    get:
+      operationId: obtenerUsuario
+      summary: Consultar detalle de un usuario
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle del usuario.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioAdmin"
+              example:
+                datos:
+                  id: 3
+                  nombreCompleto: Secretaria (de ejemplo)
+                  correo: secretaria@ejemplo.test
+                  telefono: "+59171234567"
+                  cargo: Secretaria parroquial (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  gruposAsignados: []
+                  activo: true
+                  estadoAcceso: ACTIVA
+                  dosPasos:
+                    activa: false
+                    exigida: false
+                  fechaUltimoAcceso: "2026-12-04T09:00:00-04:00"
+                  fechaCreacion: "2026-10-26T10:12:37-04:00"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    patch:
+      operationId: editarUsuario
+      summary: Editar datos, rol, sede o acceso de un usuario
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarUsuario"
+            example:
+              cargo: Secretaria general (de ejemplo)
+              dosPasosExigido: false
+      responses:
+        "200":
+          description: Usuario actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioAdmin"
+              example:
+                datos:
+                  id: 3
+                  nombreCompleto: Secretaria (de ejemplo)
+                  correo: secretaria@ejemplo.test
+                  telefono: "+59171234567"
+                  cargo: Secretaria general (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  gruposAsignados: []
+                  activo: true
+                  estadoAcceso: ACTIVA
+                  dosPasos:
+                    activa: false
+                    exigida: false
+                  fechaUltimoAcceso: "2026-12-04T09:00:00-04:00"
+                  fechaCreacion: "2026-10-26T10:12:37-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/usuarios/{id}/restablecer-contrasena:
+    post:
+      operationId: restablecerContrasenaUsuario
+      summary: Restablecer manualmente la contraseña de un usuario
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoRestablecerContrasenaUsuario"
+            example:
+              contrasenaNueva: ContrasenaNuevaDeEjemplo2026!
+      responses:
+        "204":
+          description: Contraseña restablecida y sesiones cerradas.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/usuarios/{id}/reenviar-invitacion:
+    post:
+      operationId: reenviarInvitacionUsuario
+      summary: Reenviar invitación por correo a una cuenta pendiente
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Invitación reenviada correctamente.
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /admin/usuarios/{id}/enviar-enlace-contrasena:
+    post:
+      operationId: enviarEnlaceContrasenaUsuario
+      summary: Enviar enlace de restablecimiento de contraseña a un usuario
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Enlace de restablecimiento enviado correctamente.
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
   # <<< panel-usuarios <<<
 
   # >>> documentacion (dueño: A) >>>
@@ -3193,6 +3738,34 @@ components:
         telefono:
           type: [string, "null"]
           maxLength: 20
+
+    CuerpoValidarTokenInvitacion:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    CuerpoActivarCuenta:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - contrasenaNueva
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+        contrasenaNueva:
+          type: string
+          minLength: 10
+          maxLength: 200
+          writeOnly: true
     # <<< sesion-cuenta <<<
 
     # >>> panel-contenido (dueño: A) >>>
@@ -3204,7 +3777,150 @@ components:
     # <<< panel-administracion <<<
 
     # >>> panel-usuarios (dueño: C) >>>
-    # (vacío: lo completa C)
+    UsuarioAdmin:
+      type: object
+      required:
+        - id
+        - nombreCompleto
+        - correo
+        - telefono
+        - cargo
+        - rol
+        - sede
+        - gruposAsignados
+        - activo
+        - estadoAcceso
+        - dosPasos
+        - fechaUltimoAcceso
+        - fechaCreacion
+      properties:
+        id:
+          type: integer
+        nombreCompleto:
+          type: string
+        correo:
+          type: string
+          format: email
+        telefono:
+          type: [string, "null"]
+        cargo:
+          type: [string, "null"]
+        rol:
+          $ref: "#/components/schemas/Enumeracion"
+        sede:
+          oneOf:
+            - $ref: "#/components/schemas/SedePadreResumida"
+            - type: "null"
+        gruposAsignados:
+          type: array
+          items:
+            $ref: "#/components/schemas/SedePadreResumida"
+        activo:
+          type: boolean
+        estadoAcceso:
+          type: string
+          enum: [ACTIVA, INVITACION_PENDIENTE, INVITACION_VENCIDA]
+        dosPasos:
+          type: object
+          required: [activa, exigida]
+          properties:
+            activa:
+              type: boolean
+            exigida:
+              type: boolean
+        fechaUltimoAcceso:
+          type: [string, "null"]
+          format: date-time
+        fechaCreacion:
+          type: string
+          format: date-time
+
+    CuerpoCrearUsuario:
+      type: object
+      additionalProperties: false
+      required:
+        - nombreCompleto
+        - correo
+        - rol
+      properties:
+        nombreCompleto:
+          type: string
+          minLength: 1
+          maxLength: 120
+        correo:
+          type: string
+          format: email
+          maxLength: 120
+        telefono:
+          type: [string, "null"]
+        cargo:
+          type: [string, "null"]
+          maxLength: 80
+        rol:
+          type: string
+          enum: [ADMINISTRADOR, PARROCO, SECRETARIA, MARKETING, COORDINADOR]
+        sedeId:
+          type: [integer, "null"]
+        contrasena:
+          type: string
+          minLength: 10
+          maxLength: 200
+          writeOnly: true
+        enviarInvitacion:
+          type: boolean
+          default: false
+        activo:
+          type: boolean
+          default: true
+        grupoIds:
+          type: array
+          items:
+            type: integer
+          maxItems: 50
+
+    CuerpoEditarUsuario:
+      type: object
+      additionalProperties: false
+      properties:
+        nombreCompleto:
+          type: string
+          minLength: 1
+          maxLength: 120
+        correo:
+          type: string
+          format: email
+          maxLength: 120
+        telefono:
+          type: [string, "null"]
+        cargo:
+          type: [string, "null"]
+          maxLength: 80
+        rol:
+          type: string
+          enum: [ADMINISTRADOR, PARROCO, SECRETARIA, MARKETING, COORDINADOR]
+        sedeId:
+          type: [integer, "null"]
+        activo:
+          type: boolean
+        dosPasosExigido:
+          type: boolean
+        grupoIds:
+          type: array
+          items:
+            type: integer
+          maxItems: 50
+
+    CuerpoRestablecerContrasenaUsuario:
+      type: object
+      additionalProperties: false
+      required:
+        - contrasenaNueva
+      properties:
+        contrasenaNueva:
+          type: string
+          minLength: 10
+          maxLength: 200
+          writeOnly: true
     # <<< panel-usuarios <<<
 
     # >>> documentacion (dueño: A) >>>

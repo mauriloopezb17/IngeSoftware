@@ -159,3 +159,63 @@ export function contrasenaCambiada({ nombreCompleto, fecha = new Date() }) {
     texto,
   };
 }
+
+// >>> Bloque C (ola 2): invitación de cuenta >>>
+export function invitacion({ nombreCompleto, invitadoPor, rolNombre, sedeNombre, enlace }) {
+  const nombreSeguro = escaparHtml(nombreCompleto || 'usuario');
+  const invitadoPorSeguro = escaparHtml(invitadoPor || 'el administrador');
+  const rolSeguro = escaparHtml(rolNombre || 'Usuario');
+  const sedeSegura = escaparHtml(sedeNombre || 'Todas las sedes');
+  const enlaceSeguro = escaparHtml(enlace);
+  const asunto = 'Invitación al panel de gestión · Parroquia Señor de la Exaltación';
+
+  const cuerpoHtml = `
+    <p style="margin:0 0 16px 0;">Hola, <strong>${nombreSeguro}</strong>:</p>
+    <p style="margin:0 0 16px 0;">
+      <strong>${invitadoPorSeguro}</strong> creó tu cuenta para acceder al panel de gestión de la
+      Parroquia Señor de la Exaltación.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;width:100%;background-color:${COLORES.cream};border:1px solid ${COLORES.sand};border-radius:4px;">
+      <tr>
+        <td style="padding:12px 16px;font-size:14px;line-height:1.5;color:${COLORES.ink};">
+          <strong>Rol asignado:</strong> ${rolSeguro}<br />
+          <strong>Sede:</strong> ${sedeSegura}
+        </td>
+      </tr>
+    </table>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
+      <tr>
+        <td style="background-color:${COLORES.gold};border-radius:3px;">
+          <a href="${enlaceSeguro}" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:600;color:${COLORES.ink};text-decoration:none;">
+            Elegir mi contraseña
+          </a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0 0 12px 0;font-size:14px;color:${COLORES.muted};">
+      Este enlace es de un solo uso y es válido durante <strong>72 horas</strong>.
+    </p>
+    <p style="margin:0 0 12px 0;font-size:14px;color:${COLORES.muted};">
+      Si el botón no funciona, copia y pega este enlace en tu navegador:<br />
+      <span style="word-break:break-all;color:${COLORES.ink};">${enlaceSeguro}</span>
+    </p>`;
+
+  const texto = [
+    `Hola, ${nombreCompleto || 'usuario'}:`,
+    '',
+    `${invitadoPor || 'El administrador'} creó tu cuenta para acceder al panel de gestión de la Parroquia Señor de la Exaltación.`,
+    `Rol asignado: ${rolNombre || 'Usuario'}`,
+    `Sede: ${sedeNombre || 'Todas las sedes'}`,
+    '',
+    'Abre este enlace para elegir tu contraseña y activar tu cuenta (válido durante 72 horas, de un solo uso):',
+    enlace,
+  ].join('\n');
+
+  return {
+    plantilla: 'invitacion',
+    asunto,
+    html: envolverHtml({ titulo: asunto, cuerpoHtml }),
+    texto,
+  };
+}
+// <<< Bloque C <<<

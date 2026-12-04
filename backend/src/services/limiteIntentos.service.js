@@ -204,3 +204,17 @@ export async function exigirYRegistrarIntentoRestablecimiento({ ip }, log) {
     'Redis no responde; no se aplica el límite de intentos de restablecimiento',
   );
 }
+
+export async function exigirYRegistrarEnvioEnlaceUsuario({ usuarioId }, log) {
+  await exigirYRegistrarLimites(
+    [
+      {
+        clave: `admin:usuario:enlace:${usuarioId}`,
+        limite: MAXIMO_RECUPERACION_POR_CORREO,
+        ventana: VENTANA_RECUPERACION_SEGUNDOS,
+      },
+    ],
+    log,
+    'Redis no responde; no se aplica el límite de envío de enlaces por usuario',
+  );
+}
