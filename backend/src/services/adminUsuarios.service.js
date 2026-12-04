@@ -2,12 +2,20 @@
 import { ROLES } from '../constantes/catalogos.js';
 import { transaccion } from '../db/index.js';
 import { ErrorApp } from '../errores/ErrorApp.js';
+import * as tokensCuentaModel from '../models/tokensCuenta.model.js';
 import * as modelo from '../models/usuarios.model.js';
 import { patronBusqueda, sinAcentosSql } from '../utils/busqueda.js';
 import { hashearContrasena } from '../utils/contrasenas.js';
 import { formatearFechaHora } from '../utils/formato.js';
 import { armarPaginacion, desplazamiento } from '../utils/paginacion.js';
 import { registrarCambio } from './bitacora.service.js';
+import { PROPOSITOS_TOKEN } from './tokensCuenta.service.js';
+
+async function anularTodosLosTokens(usuarioId, db) {
+  for (const proposito of Object.values(PROPOSITOS_TOKEN)) {
+    await tokensCuentaModel.anularActivos(usuarioId, proposito, db);
+  }
+}
 
 function aUsuarioAdmin(fila, gruposAsignados = []) {
   return {
@@ -263,6 +271,14 @@ export async function actualizarUsuario(usuarioActual, id, datos, contexto) {
         await modelo.reemplazarGruposAsignados(id, datos.grupoIds, db);
       }
 
+      const cambioCorreo =
+        datos.correo !== undefined &&
+        datos.correo.toLowerCase() !== anteriorConRol.correo.toLowerCase();
+      const desactivado = anteriorConRol.activo && activoFinal === false;
+      if (cambioCorreo || desactivado) {
+        await anularTodosLosTokens(id, db);
+      }
+
       await registrarCambio(db, contexto, {
         entidad: 'usuario',
         entidadId: id,
@@ -287,6 +303,7 @@ export async function restablecerContrasena(id, contrasenaNueva, contexto) {
   await transaccion(async (db) => {
     await modelo.actualizarContrasena(id, hashNuevo, db);
     await modelo.cerrarSesiones(id, db);
+    await anularTodosLosTokens(id, db);
     await registrarCambio(db, contexto, {
       entidad: 'usuario',
       entidadId: id,
