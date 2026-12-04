@@ -13,6 +13,8 @@ const seleccionSesion = (columnasExtra = '') => `
          u.fecha_ultimo_acceso,
          -- Bloque B (ola 1): validez de sesiones
          u.sesiones_validas_desde,
+         u.dos_pasos,
+         u.dos_pasos_exigido,
          r.nombre AS rol_nombre,
          s.id     AS sede_id,
          s.nombre AS sede_nombre,

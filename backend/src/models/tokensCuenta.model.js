@@ -100,3 +100,17 @@ export async function registrarIntentoFallidoCodigo(id, maxIntentos, db = { cons
     [id, maxIntentos],
   );
 }
+
+export async function existeCodigoActivo(usuarioId, proposito, db = { consultar }) {
+  const { rows } = await db.consultar(
+    `SELECT 1
+       FROM token_cuenta
+      WHERE usuario_id = $1
+        AND proposito = $2
+        AND usado_en IS NULL
+        AND expira_en > now()
+      LIMIT 1`,
+    [usuarioId, proposito],
+  );
+  return Boolean(rows[0]);
+}

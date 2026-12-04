@@ -1,5 +1,7 @@
 // Rutas de sesión del panel (contrato: docs/api/autenticacion.md).
 //   POST  /api/auth/login
+//   POST  /api/auth/login/verificar
+//   POST  /api/auth/login/reenviar-codigo
 //   POST  /api/auth/logout
 //   GET   /api/auth/yo
 //   PATCH /api/auth/yo
@@ -18,12 +20,19 @@ import {
   cuerpoRecuperarContrasena,
   cuerpoRestablecerContrasena,
   cuerpoValidarTokenRecuperacion,
+  cuerpoVerificarCodigoLogin,
 } from '../validacion/auth.js';
 import { cuerpoEditarCuenta } from '../validacion/cuenta.js';
 
 const router = Router();
 
 router.post('/login', validar({ body: cuerpoLogin }), auth.login);
+router.post(
+  '/login/verificar',
+  validar({ body: cuerpoVerificarCodigoLogin }),
+  auth.verificarCodigoLogin,
+);
+router.post('/login/reenviar-codigo', auth.reenviarCodigoLogin);
 router.post('/logout', auth.logout);
 router.get('/yo', autenticar, auth.yo);
 router.patch('/yo', autenticar, validar({ body: cuerpoEditarCuenta }), cuenta.editarYo);

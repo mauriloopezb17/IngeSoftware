@@ -204,3 +204,59 @@ export async function exigirYRegistrarIntentoRestablecimiento({ ip }, log) {
     'Redis no responde; no se aplica el límite de intentos de restablecimiento',
   );
 }
+
+export const MAXIMO_CODIGOS_POR_CUENTA_HORA = 10;
+export const ESPERA_REENVIO_CODIGO_SEG = 60;
+export const MAXIMO_REENVIOS_POR_LOGIN = 5;
+
+export async function exigirYRegistrarCodigoPorCuenta(usuarioId, log) {
+  await exigirYRegistrarLimites(
+    [
+      {
+        clave: `auth:codigos:cuenta:${usuarioId}`,
+        limite: MAXIMO_CODIGOS_POR_CUENTA_HORA,
+        ventana: VENTANA_RECUPERACION_SEGUNDOS,
+      },
+    ],
+    log,
+    'Redis no responde; no se aplica el límite de códigos por cuenta',
+  );
+}
+
+export async function exigirYRegistrarReenvioLogin(jti, duracionLoginSeg, log) {
+  await exigirYRegistrarLimites(
+    [
+      {
+        clave: `auth:reenvio:espera:${jti}`,
+        limite: 1,
+        ventana: ESPERA_REENVIO_CODIGO_SEG,
+      },
+      {
+        clave: `auth:reenvio:conteo:${jti}`,
+        limite: MAXIMO_REENVIOS_POR_LOGIN,
+        ventana: duracionLoginSeg,
+      },
+    ],
+    log,
+    'Redis no responde; no se aplica el límite de reenvíos del código',
+  );
+}
+
+export async function exigirYRegistrarReenvioActivacion(usuarioId, log) {
+  await exigirYRegistrarLimites(
+    [
+      {
+        clave: `auth:activar-dos-pasos:espera:${usuarioId}`,
+        limite: 1,
+        ventana: ESPERA_REENVIO_CODIGO_SEG,
+      },
+      {
+        clave: `auth:activar-dos-pasos:cuenta:${usuarioId}`,
+        limite: MAXIMO_CODIGOS_POR_CUENTA_HORA,
+        ventana: VENTANA_RECUPERACION_SEGUNDOS,
+      },
+    ],
+    log,
+    'Redis no responde; no se aplica el límite de códigos de activación',
+  );
+}

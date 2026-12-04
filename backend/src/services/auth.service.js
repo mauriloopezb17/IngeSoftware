@@ -13,11 +13,29 @@ import {
   verificarContrasenaFicticia,
 } from '../utils/contrasenas.js';
 import { formatearFechaHora } from '../utils/formato.js';
-import { firmarToken, verificarToken } from '../utils/sesion.js';
+import {
+  DURACION_VERIFICACION_SEG,
+  firmarToken,
+  firmarTokenVerificacion,
+  verificarToken,
+  verificarTokenVerificacion,
+} from '../utils/sesion.js';
 import { CONTEXTO_DEL_SISTEMA, registrarCambio } from './bitacora.service.js';
 import { enviarCorreo } from './correo.service.js';
-import { contrasenaCambiada, recuperarContrasena } from './plantillasCorreo.js';
-import { PROPOSITOS_TOKEN, consumirEnlace, crearEnlace } from './tokensCuenta.service.js';
+import {
+  conLimiteDeIntentos,
+  exigirYRegistrarCodigoPorCuenta,
+  exigirYRegistrarReenvioLogin,
+} from './limiteIntentos.service.js';
+import { codigoInicioSesion, contrasenaCambiada, recuperarContrasena } from './plantillasCorreo.js';
+import {
+  PROPOSITOS_TOKEN,
+  consumirEnlace,
+  crearCodigo,
+  crearEnlace,
+  tieneCodigoActivo,
+  verificarCodigo,
+} from './tokensCuenta.service.js';
 
 // El mismo mensaje para correo inexistente, contraseña incorrecta o usuario inactivo:
 // no debe revelar qué correos están registrados.
@@ -124,21 +142,13 @@ export async function cambiarContrasena(
   });
 }
 
-// Abre una sesión. Devuelve { token, duracionSegundos, usuario } o lanza 401 NO_AUTENTICADO.
-export async function iniciarSesion({ correo, contrasena }) {
-  const usuario = await usuarios.buscarPorCorreo(correo);
+export function enmascararCorreo(correo) {
+  const [local = '', dominio = ''] = String(correo).split('@');
+  const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+  return `${visible}•••@${dominio}`;
+}
 
-  // Con un correo inexistente se verifica igual contra un hash ficticio: así la respuesta tarda lo
-  // mismo y no revela qué correos existen. Un usuario inactivo también pasa por la verificación.
-  const contrasenaCorrecta = usuario
-    ? await verificarContrasena(contrasena, usuario.hash_contrasena)
-    : await verificarContrasenaFicticia(contrasena);
-
-  if (!usuario || !contrasenaCorrecta || !usuario.activo) {
-    throw ErrorApp.noAutenticado(MENSAJE_CREDENCIALES);
-  }
-
-  const fechaUltimoAcceso = await usuarios.registrarAcceso(usuario.id);
+async function crearRespuestaSesion(usuario, fechaUltimoAcceso) {
   const rolCodigo = ROLES.codigoDe(usuario.rol_nombre);
   const gruposAsignados =
     rolCodigo === 'COORDINADOR' ? await usuarios.gruposAsignadosDe(usuario.id) : [];
@@ -163,6 +173,139 @@ export async function iniciarSesion({ correo, contrasena }) {
       gruposAsignados,
     ),
   };
+}
+
+// Abre una sesión (o inicia la verificación en dos pasos si la cuenta la tiene activa o exigida).
+export async function iniciarSesion({ correo, contrasena }, log) {
+  const usuario = await usuarios.buscarPorCorreo(correo);
+
+  // Con un correo inexistente se verifica igual contra un hash ficticio: así la respuesta tarda lo
+  // mismo y no revela qué correos existen. Un usuario inactivo también pasa por la verificación.
+  const contrasenaCorrecta = usuario
+    ? await verificarContrasena(contrasena, usuario.hash_contrasena)
+    : await verificarContrasenaFicticia(contrasena);
+
+  if (!usuario || !contrasenaCorrecta || !usuario.activo) {
+    throw ErrorApp.noAutenticado(MENSAJE_CREDENCIALES);
+  }
+
+  const requiereDosPasos = Boolean(usuario.dos_pasos || usuario.dos_pasos_exigido);
+  if (!requiereDosPasos) {
+    const fechaUltimoAcceso = await usuarios.registrarAcceso(usuario.id);
+    return crearRespuestaSesion(usuario, fechaUltimoAcceso);
+  }
+
+  if (obtenerEntorno().correo.transporte === 'desactivado') {
+    throw ErrorApp.servicioNoDisponible(
+      'No se puede enviar el código: el envío de correos no está configurado. Pide al administrador que desactive la verificación de tu cuenta.',
+    );
+  }
+
+  await exigirYRegistrarCodigoPorCuenta(usuario.id, log);
+
+  const codigo = await crearCodigo(
+    usuario.id,
+    PROPOSITOS_TOKEN.CODIGO_INICIO_SESION,
+    DURACION_VERIFICACION_SEG,
+  );
+  try {
+    await enviarCorreo({
+      para: usuario.correo,
+      ...codigoInicioSesion({ nombreCompleto: usuario.nombre_completo, codigo }),
+    });
+  } catch (error) {
+    await tokensCuentaModel.anularActivos(usuario.id, PROPOSITOS_TOKEN.CODIGO_INICIO_SESION);
+    throw error;
+  }
+
+  const { token: tokenVerificacion, expiraEn } = firmarTokenVerificacion({ id: usuario.id });
+  return {
+    requiereCodigo: true,
+    tokenVerificacion,
+    aviso: {
+      requiereCodigo: true,
+      correoParcial: enmascararCorreo(usuario.correo),
+      expiraEn: formatearFechaHora(expiraEn),
+    },
+  };
+}
+
+const MENSAJE_CODIGO_VENCIDO = 'El código venció. Vuelve a iniciar sesión.';
+
+async function exigirUsuarioDeVerificacion(tokenVerificacion) {
+  const contenido = tokenVerificacion ? verificarTokenVerificacion(tokenVerificacion) : null;
+  const id = contenido ? Number(contenido.sub) : NaN;
+  const fila = Number.isInteger(id) ? await usuarios.buscarPorId(id) : undefined;
+
+  if (!fila?.activo) {
+    throw ErrorApp.noAutenticado(MENSAJE_CODIGO_VENCIDO);
+  }
+
+  if (fila.sesiones_validas_desde) {
+    const limiteMs = new Date(fila.sesiones_validas_desde).getTime();
+    if (!Number.isFinite(contenido.iat) || contenido.iat * 1000 < limiteMs) {
+      throw ErrorApp.noAutenticado(MENSAJE_CODIGO_VENCIDO);
+    }
+  }
+
+  return { fila, contenido };
+}
+
+const esFalloCodigo = (error) =>
+  error.codigo === 'NO_AUTENTICADO' ||
+  (error.codigo === 'VALIDACION' && error.detalles?.some((d) => d.campo === 'codigo'));
+
+export async function verificarCodigoLogin({ tokenVerificacion, codigo, ip, log }) {
+  const { fila } = await exigirUsuarioDeVerificacion(tokenVerificacion);
+
+  await conLimiteDeIntentos(
+    { ip, correo: fila.correo, log },
+    async () => {
+      // Sin transacción externa: si el código falla, el incremento de intentos debe persistir.
+      const valido = await verificarCodigo(fila.id, PROPOSITOS_TOKEN.CODIGO_INICIO_SESION, codigo);
+      if (valido) return;
+
+      const sigueActivo = await tieneCodigoActivo(fila.id, PROPOSITOS_TOKEN.CODIGO_INICIO_SESION);
+      if (sigueActivo) {
+        throw ErrorApp.validacion(undefined, [
+          { campo: 'codigo', mensaje: 'El código no es correcto.' },
+        ]);
+      }
+      throw ErrorApp.noAutenticado(MENSAJE_CODIGO_VENCIDO);
+    },
+    esFalloCodigo,
+  );
+
+  const fechaUltimoAcceso = await usuarios.registrarAcceso(fila.id);
+  return crearRespuestaSesion(fila, fechaUltimoAcceso);
+}
+
+export async function reenviarCodigoLogin({ tokenVerificacion, log }) {
+  const { fila, contenido } = await exigirUsuarioDeVerificacion(tokenVerificacion);
+
+  if (obtenerEntorno().correo.transporte === 'desactivado') {
+    throw ErrorApp.servicioNoDisponible(
+      'No se puede enviar el código: el envío de correos no está configurado. Pide al administrador que desactive la verificación de tu cuenta.',
+    );
+  }
+
+  await exigirYRegistrarReenvioLogin(contenido.jti, DURACION_VERIFICACION_SEG, log);
+  await exigirYRegistrarCodigoPorCuenta(fila.id, log);
+
+  const codigo = await crearCodigo(
+    fila.id,
+    PROPOSITOS_TOKEN.CODIGO_INICIO_SESION,
+    DURACION_VERIFICACION_SEG,
+  );
+  try {
+    await enviarCorreo({
+      para: fila.correo,
+      ...codigoInicioSesion({ nombreCompleto: fila.nombre_completo, codigo }),
+    });
+  } catch (error) {
+    await tokensCuentaModel.anularActivos(fila.id, PROPOSITOS_TOKEN.CODIGO_INICIO_SESION);
+    throw error;
+  }
 }
 
 const DURACION_ENLACE_RECUPERACION_SEG = 30 * 60;

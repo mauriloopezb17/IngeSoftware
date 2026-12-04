@@ -159,3 +159,46 @@ export function contrasenaCambiada({ nombreCompleto, fecha = new Date() }) {
     texto,
   };
 }
+
+// >>> Bloque B (ola 2): verificación en dos pasos >>>
+export function codigoInicioSesion({ nombreCompleto, codigo }) {
+  const nombreSeguro = escaparHtml(nombreCompleto || 'usuario');
+  const codigoSeguro = escaparHtml(codigo);
+  const asunto = 'Código de verificación · Parroquia Señor de la Exaltación';
+
+  const cuerpoHtml = `
+    <p style="margin:0 0 16px 0;">Hola, <strong>${nombreSeguro}</strong>:</p>
+    <p style="margin:0 0 16px 0;">
+      Usa este código para completar tu inicio de sesión en el panel de gestión:
+    </p>
+    <div style="margin:24px 0;padding:18px 24px;background-color:${COLORES.cream};border:1px solid ${COLORES.sand};border-radius:4px;text-align:center;">
+      <span style="font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:${COLORES.ink};">
+        ${codigoSeguro}
+      </span>
+    </div>
+    <p style="margin:0 0 12px 0;font-size:14px;color:${COLORES.muted};">
+      Este código es de un solo uso y es válido durante <strong>10 minutos</strong>.
+    </p>
+    <p style="margin:16px 0 0 0;padding:12px 16px;background-color:${COLORES.cream};border-left:3px solid ${COLORES.gold};font-size:14px;color:${COLORES.ink};">
+      Si no fuiste tú, cambia tu contraseña de inmediato.
+    </p>`;
+
+  const texto = [
+    `Hola, ${nombreCompleto || 'usuario'}:`,
+    '',
+    'Usa este código para completar tu inicio de sesión en el panel de gestión de la Parroquia Señor de la Exaltación:',
+    '',
+    `Código: ${codigo}`,
+    '',
+    'Es de un solo uso y es válido durante 10 minutos.',
+    'Si no fuiste tú, cambia tu contraseña de inmediato.',
+  ].join('\n');
+
+  return {
+    plantilla: 'codigoInicioSesion',
+    asunto,
+    html: envolverHtml({ titulo: asunto, cuerpoHtml }),
+    texto,
+  };
+}
+// <<< Bloque B (ola 2) <<<
