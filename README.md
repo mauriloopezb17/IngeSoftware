@@ -17,9 +17,9 @@ El alojamiento definitivo (servidores de la Universidad Católica Boliviana o un
 
 ## Miembros del Equipo (Consultora CodeForge)
 El desarrollo y gestión del proyecto está a cargo de la consultora CodeForge, conformada por los siguientes integrantes:
-* **Ian Jamid Coaquira Uriarte:** Director de Proyecto y Analista de Sistemas.
-* **Mauricio Enrique López Botelo:** Arquitecto de Software y Desarrollador Backend.
-* **Alejandro Samiel Trujillo Chuquimia:** Especialista en QA (Calidad) y Desarrollador Frontend.
+* **Ian Jamid Coaquira Uriarte** (`@3LRexD`): Director de Proyecto y Analista de Sistemas.
+* **Mauricio Enrique López Botelo** (`@mauriloopezb17`): Arquitecto de Software y Desarrollador Backend.
+* **Alejandro Samiel Trujillo Chuquimia** (`@SamielTrujillo`): Especialista en QA (Calidad) y Desarrollador Frontend.
 
 ### Stakeholders Consultados
 * **Padre Gregorio y Padre Alberto:** Párrocos principales de la congregación.
@@ -193,9 +193,9 @@ Todo cambio entra a `main` mediante un pull request (PR) revisado por otro integ
 
 | Autor | Revisor asignado |
 |---|---|
-| Ian Coaquira (`@usuario-pendiente`) | Mauricio López (`@usuario-pendiente`) |
-| Mauricio López (`@usuario-pendiente`) | Samiel Trujillo (`@usuario-pendiente`) |
-| Samiel Trujillo (`@usuario-pendiente`) | Ian Coaquira (`@usuario-pendiente`) |
+| Mauricio López (`@mauriloopezb17`) | Ian Coaquira (`@3LRexD`) |
+| Samiel Trujillo (`@SamielTrujillo`) | Ian Coaquira (`@3LRexD`) |
+| Ian Coaquira (`@3LRexD`) | Mauricio López (`@mauriloopezb17`) |
 
 * **Qué revisa el revisor:**
   * El PR cumple exactamente lo pedido en la historia u observación.
