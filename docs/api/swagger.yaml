@@ -2811,7 +2811,7 @@ paths:
                     revision: null
                     fechaCreacion: "2026-11-12T09:00:00-04:00"
                     visibleEnPortal: false
-                    acciones: [editar, enviar_revision, eliminar]
+                    acciones: [EDITAR, ELIMINAR, ENVIAR_REVISION]
                 paginacion:
                   pagina: 1
                   porPagina: 10
@@ -2904,7 +2904,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [editar, enviar_revision, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ENVIAR_REVISION]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3052,7 +3052,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [editar, enviar_revision, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ENVIAR_REVISION]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3129,7 +3129,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [editar, enviar_revision, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ENVIAR_REVISION]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3304,7 +3304,7 @@ paths:
                     observacion: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: true
-                  acciones: [editar, archivar, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ARCHIVAR]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3386,7 +3386,7 @@ paths:
                     observacion: Por favor completa la fecha del encuentro (de ejemplo).
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [editar, enviar_revision, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ENVIAR_REVISION]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3464,7 +3464,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: true
-                  acciones: [editar, archivar, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ARCHIVAR]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3533,7 +3533,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [restaurar, eliminar]
+                  acciones: [ELIMINAR, RESTAURAR]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3602,7 +3602,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [editar, publicar, eliminar]
+                  acciones: [EDITAR, ELIMINAR, PUBLICAR]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -6019,20 +6019,30 @@ paths:
                 required: [datos]
                 properties:
                   datos:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/NodoSedeAdmin"
+                    $ref: "#/components/schemas/ArbolSedesAdmin"
               example:
                 datos:
-                  - id: 1
-                    nombre: Parroquia de ejemplo
-                    slug: parroquia-ejemplo
-                    tipo:
-                      codigo: PARROQUIA
-                      nombre: Parroquia
-                    orden: 0
-                    activo: true
-                    hijos: []
+                  parroquias:
+                    - id: 1
+                      nombre: Parroquia de ejemplo
+                      slug: parroquia-ejemplo
+                      tipo:
+                        codigo: PARROQUIA
+                        nombre: Parroquia
+                      sedePadre: null
+                      orden: 0
+                      direccion: Calle de ejemplo 123
+                      telefono: null
+                      whatsapp: null
+                      correo: null
+                      ubicacion: null
+                      imagenPortada: null
+                      redesSociales: []
+                      configuracion: {}
+                      activo: true
+                      capillas: []
+                      comunidades: []
+                  comunidadesPasionistas: []
         "401":
           $ref: "#/components/responses/NoAutenticado"
 
@@ -10256,14 +10266,14 @@ components:
           items:
             type: string
             enum:
-              - editar
-              - enviar_revision
-              - aprobar
-              - rechazar
-              - publicar
-              - archivar
-              - restaurar
-              - eliminar
+              - EDITAR
+              - ELIMINAR
+              - ENVIAR_REVISION
+              - APROBAR
+              - RECHAZAR
+              - PUBLICAR
+              - ARCHIVAR
+              - RESTAURAR
 
     PublicacionDetallePanel:
       allOf:
@@ -11272,26 +11282,44 @@ components:
         activo:
           type: boolean
 
-    NodoSedeAdmin:
+    NodoCapillaArbolAdmin:
+      allOf:
+        - $ref: "#/components/schemas/SedeAdmin"
+        - type: object
+          required: [comunidades]
+          properties:
+            comunidades:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedeAdmin"
+
+    NodoParroquiaArbolAdmin:
+      allOf:
+        - $ref: "#/components/schemas/SedeAdmin"
+        - type: object
+          required: [capillas, comunidades]
+          properties:
+            capillas:
+              type: array
+              items:
+                $ref: "#/components/schemas/NodoCapillaArbolAdmin"
+            comunidades:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedeAdmin"
+
+    ArbolSedesAdmin:
       type: object
-      required: [id, nombre, slug, tipo, orden, activo, hijos]
+      required: [parroquias, comunidadesPasionistas]
       properties:
-        id:
-          type: integer
-        nombre:
-          type: string
-        slug:
-          type: string
-        tipo:
-          $ref: "#/components/schemas/Enumeracion"
-        orden:
-          type: integer
-        activo:
-          type: boolean
-        hijos:
+        parroquias:
           type: array
           items:
-            $ref: "#/components/schemas/NodoSedeAdmin"
+            $ref: "#/components/schemas/NodoParroquiaArbolAdmin"
+        comunidadesPasionistas:
+          type: array
+          items:
+            $ref: "#/components/schemas/SedeAdmin"
 
     RedSocialSedeEntrada:
       type: object
@@ -11780,7 +11808,7 @@ components:
           type: string
           format: date-time
         fechaActualizacion:
-          type: string
+          type: [string, "null"]
           format: date-time
 
     PaginaDetalleAdmin:
