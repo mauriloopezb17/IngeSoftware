@@ -1,15 +1,19 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Mail, Send } from 'lucide-react';
 
 import Dialogo from '../componentes/Dialogo.jsx';
 import { extraerErroresApi } from '../contenido/componentes/errores.js';
 import { CLAVE_GRUPOS, listarGrupos } from '../contenido/grupos/api.js';
-import { Aviso, Boton, CampoCasilla, CampoSelect, CampoTexto } from '../ui/index.js';
+import { Aviso, Boton, CampoCasilla, CampoSelect, CampoTexto, useToast } from '../ui/index.js';
 import {
   actualizarUsuario,
+  CLAVE_CONFIG_USUARIOS,
   CLAVE_USUARIOS,
   crearUsuario,
+  enviarEnlaceContrasenaUsuario,
+  obtenerConfiguracionUsuarios,
+  reenviarInvitacionUsuario,
   ROLES_USUARIO,
 } from './api.js';
 
@@ -24,6 +28,7 @@ const DESCRIPCION_ROL = {
 export default function FormularioUsuario({ usuario, sedes = [], onGuardado, onCerrar }) {
   const esEdicion = Boolean(usuario);
   const queryClient = useQueryClient();
+  const toast = useToast();
 
   const [nombreCompleto, setNombreCompleto] = useState(usuario?.nombreCompleto ?? '');
   const [correo, setCorreo] = useState(usuario?.correo ?? '');
@@ -36,10 +41,21 @@ export default function FormularioUsuario({ usuario, sedes = [], onGuardado, onC
   const [grupoIds, setGrupoIds] = useState(() =>
     (usuario?.gruposAsignados ?? []).map((g) => g.id),
   );
+  const [modoAccesoUsuario, setModoAccesoUsuario] = useState(null);
   const [contrasena, setContrasena] = useState('');
   const [activo, setActivo] = useState(usuario?.activo ?? true);
+  const [dosPasosExigido, setDosPasosExigido] = useState(Boolean(usuario?.dosPasos?.exigida));
+  const [confirmacionAccion, setConfirmacionAccion] = useState(null);
   const [erroresCampo, setErroresCampo] = useState({});
   const [errorGeneral, setErrorGeneral] = useState('');
+
+  const configQuery = useQuery({
+    queryKey: CLAVE_CONFIG_USUARIOS,
+    queryFn: () => obtenerConfiguracionUsuarios(),
+    staleTime: 60_000,
+  });
+  const correoHabilitado = configQuery.data?.correoHabilitado ?? true;
+  const modoAcceso = modoAccesoUsuario ?? (correoHabilitado ? 'invitacion' : 'contrasena');
 
   const sedeSeleccionada = sedes.find((s) => String(s.id) === String(sedeId));
   const gruposQuery = useQuery({
@@ -69,6 +85,35 @@ export default function FormularioUsuario({ usuario, sedes = [], onGuardado, onC
     },
   });
 
+  const reenviarMut = useMutation({
+    mutationFn: () => reenviarInvitacionUsuario(usuario.id),
+    onSuccess: () => {
+      setConfirmacionAccion(null);
+      setErrorGeneral('');
+      queryClient.invalidateQueries({ queryKey: CLAVE_USUARIOS });
+      toast.exito(`Se reenvió la invitación a «${usuario.correo}».`);
+    },
+    onError: (err) => {
+      setConfirmacionAccion(null);
+      setErrorGeneral(err.message);
+    },
+  });
+
+  const enviarEnlaceMut = useMutation({
+    mutationFn: () => enviarEnlaceContrasenaUsuario(usuario.id),
+    onSuccess: () => {
+      setConfirmacionAccion(null);
+      setErrorGeneral('');
+      toast.exito(`Se envió un enlace para restablecer la contraseña a «${usuario.correo}».`);
+    },
+    onError: (err) => {
+      setConfirmacionAccion(null);
+      setErrorGeneral(err.message);
+    },
+  });
+
+  const ocupado = isPending || reenviarMut.isPending || enviarEnlaceMut.isPending;
+
   function enviar(evento) {
     evento.preventDefault();
     setErroresCampo({});
@@ -84,7 +129,11 @@ export default function FormularioUsuario({ usuario, sedes = [], onGuardado, onC
       activo,
       ...(rol === 'COORDINADOR' ? { grupoIds } : {}),
     };
-    if (!esEdicion) {
+    if (esEdicion) {
+      cuerpo.dosPasosExigido = dosPasosExigido;
+    } else if (modoAcceso === 'invitacion') {
+      cuerpo.enviarInvitacion = true;
+    } else {
       cuerpo.contrasena = contrasena;
     }
     mutate(cuerpo);
@@ -224,15 +273,85 @@ export default function FormularioUsuario({ usuario, sedes = [], onGuardado, onC
           )}
 
           {!esEdicion && (
-            <CampoTexto
-              etiqueta="Contraseña inicial"
-              type="password"
-              value={contrasena}
-              onChange={(e) => setContrasena(e.target.value)}
-              ayuda="Mínimo 10 caracteres."
-              error={erroresCampo.contrasena}
-              disabled={isPending}
-            />
+            <fieldset className="flex flex-col gap-3 rounded-md border border-sand bg-white p-3.5">
+              <legend className="px-1 text-sm font-semibold text-ink">
+                ¿Cómo entra la persona?
+              </legend>
+
+              <label
+                className={`flex items-start gap-2.5 text-sm ${
+                  !correoHabilitado ? 'cursor-not-allowed text-muted' : 'cursor-pointer text-ink'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="modoAcceso"
+                  value="invitacion"
+                  checked={modoAcceso === 'invitacion'}
+                  onChange={() => setModoAccesoUsuario('invitacion')}
+                  disabled={ocupado || !correoHabilitado}
+                  className="mt-0.5 size-4 accent-ink"
+                />
+                <span>
+                  <span className="block font-medium">
+                    Enviarle una invitación por correo (recomendado)
+                  </span>
+                  <span className="block text-xs text-muted">
+                    {correoHabilitado
+                      ? 'La persona recibirá un enlace válido por 72 horas para elegir su contraseña.'
+                      : 'El envío de correos no está configurado.'}
+                  </span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink">
+                <input
+                  type="radio"
+                  name="modoAcceso"
+                  value="contrasena"
+                  checked={modoAcceso === 'contrasena'}
+                  onChange={() => setModoAccesoUsuario('contrasena')}
+                  disabled={ocupado}
+                  className="mt-0.5 size-4 accent-ink"
+                />
+                <span>
+                  <span className="block font-medium">Escribir una contraseña inicial</span>
+                  <span className="block text-xs text-muted">
+                    Úsalo cuando no haya correo configurado o prefieras entregar la clave en persona.
+                  </span>
+                </span>
+              </label>
+
+              {modoAcceso === 'contrasena' && (
+                <div className="pt-1">
+                  <CampoTexto
+                    etiqueta="Contraseña inicial"
+                    type="password"
+                    value={contrasena}
+                    onChange={(e) => setContrasena(e.target.value)}
+                    ayuda="Mínimo 10 caracteres."
+                    error={erroresCampo.contrasena}
+                    disabled={ocupado}
+                  />
+                </div>
+              )}
+            </fieldset>
+          )}
+
+          {esEdicion && (
+            <div className="rounded-md border border-sand bg-white px-3 py-2.5">
+              <CampoCasilla
+                etiqueta="Exigir verificación en dos pasos"
+                ayuda={
+                  !correoHabilitado && !dosPasosExigido
+                    ? 'Requiere tener configurado el envío de correos.'
+                    : 'La persona deberá ingresar un código enviado a su correo al iniciar sesión y no podrá desactivarla.'
+                }
+                checked={dosPasosExigido}
+                onChange={(e) => setDosPasosExigido(e.target.checked)}
+                disabled={ocupado || (!correoHabilitado && !dosPasosExigido)}
+              />
+            </div>
           )}
 
           <div className="rounded-md border border-sand bg-white px-3 py-2.5">
@@ -240,9 +359,73 @@ export default function FormularioUsuario({ usuario, sedes = [], onGuardado, onC
               etiqueta="Usuario activo"
               checked={activo}
               onChange={(e) => setActivo(e.target.checked)}
-              disabled={isPending}
+              disabled={ocupado}
             />
           </div>
+
+          {esEdicion && (usuario.estadoAcceso !== 'ACTIVA' || usuario.activo) && (
+            <div className="flex flex-col gap-2.5 rounded-md border border-sand bg-white p-3.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                Acciones por correo
+              </p>
+              {!confirmacionAccion ? (
+                <div className="flex flex-wrap gap-2">
+                  {usuario.estadoAcceso !== 'ACTIVA' && usuario.activo && (
+                    <Boton
+                      variante="secundario"
+                      tamano="sm"
+                      icono={Mail}
+                      onClick={() => setConfirmacionAccion('reenviar')}
+                      disabled={ocupado || !correoHabilitado}
+                    >
+                      Reenviar invitación
+                    </Boton>
+                  )}
+                  {usuario.activo && (
+                    <Boton
+                      variante="secundario"
+                      tamano="sm"
+                      icono={Send}
+                      onClick={() => setConfirmacionAccion('enlace')}
+                      disabled={ocupado || !correoHabilitado}
+                    >
+                      Enviar enlace para restablecer la contraseña
+                    </Boton>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2 rounded-md border border-sand bg-panel p-3 text-sm">
+                  <p className="text-ink">
+                    {confirmacionAccion === 'reenviar'
+                      ? `¿Reenviar la invitación por correo a ${usuario.correo}? El enlace anterior dejará de servir.`
+                      : `¿Enviar un enlace para restablecer la contraseña a ${usuario.correo}?`}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Boton
+                      variante="primario"
+                      tamano="sm"
+                      cargando={reenviarMut.isPending || enviarEnlaceMut.isPending}
+                      onClick={() =>
+                        confirmacionAccion === 'reenviar'
+                          ? reenviarMut.mutate()
+                          : enviarEnlaceMut.mutate()
+                      }
+                    >
+                      Confirmar envío
+                    </Boton>
+                    <Boton
+                      variante="secundario"
+                      tamano="sm"
+                      disabled={ocupado}
+                      onClick={() => setConfirmacionAccion(null)}
+                    >
+                      Cancelar
+                    </Boton>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </fieldset>
 
         <div className="mt-2 flex flex-wrap justify-end gap-2 border-t border-sand pt-4">
