@@ -63,7 +63,9 @@ describe('verificación en dos pasos en el panel', () => {
 
     const { unmount } = renderConRuta('/admin/mi-cuenta');
 
-    expect(await screen.findByText('Desactivada')).toBeVisible();
+    const insigniaDesactivada = await screen.findByText('Desactivada');
+    expect(insigniaDesactivada).toBeVisible();
+    expect(insigniaDesactivada).toHaveClass('bg-sand/70');
     await user.click(screen.getByRole('button', { name: 'Activar' }));
 
     expect(await screen.findByText(/Te enviamos un código de 6 dígitos a/)).toBeVisible();
@@ -71,10 +73,14 @@ describe('verificación en dos pasos en el panel', () => {
     expect(inputCodigo).toHaveAttribute('inputmode', 'numeric');
     expect(inputCodigo).toHaveAttribute('autocomplete', 'one-time-code');
 
-    await user.type(inputCodigo, '123456');
+    await user.click(inputCodigo);
+    await user.paste('123 456');
+    expect(inputCodigo).toHaveValue('123456');
     await user.click(screen.getByRole('button', { name: 'Confirmar activación' }));
 
-    expect(await screen.findByText('Activa')).toBeVisible();
+    const insigniaActiva = await screen.findByText('Activa');
+    expect(insigniaActiva).toBeVisible();
+    expect(insigniaActiva).toHaveClass('bg-success-soft');
 
     // Desactivar pidiendo contraseña.
     await user.click(screen.getByRole('button', { name: 'Desactivar' }));
@@ -89,7 +95,9 @@ describe('verificación en dos pasos en el panel', () => {
       crearSesion({ ...usuario, dosPasos: { activa: true, exigida: true } }),
     );
     renderConRuta('/admin/mi-cuenta');
-    expect(await screen.findByText('Exigida por el administrador')).toBeVisible();
+    const insigniaExigida = await screen.findByText('Exigida por el administrador');
+    expect(insigniaExigida).toBeVisible();
+    expect(insigniaExigida).toHaveClass('bg-success-soft');
     expect(screen.queryByRole('button', { name: 'Desactivar' })).toBeNull();
   });
 
@@ -145,9 +153,12 @@ describe('verificación en dos pasos en el panel', () => {
     await user.click(screen.getByRole('button', { name: 'Reenviar código' }));
     expect(await screen.findByRole('button', { name: /Reenviar código \(\d+ s\)/ })).toBeDisabled();
 
-    // Código correcto entra al panel.
-    await user.clear(screen.getByLabelText('Código de verificación'));
-    await user.type(screen.getByLabelText('Código de verificación'), '123456');
+    // Código correcto pegado con espacios y guiones entra al panel.
+    const campoCodigoLogin = screen.getByLabelText('Código de verificación');
+    await user.clear(campoCodigoLogin);
+    await user.click(campoCodigoLogin);
+    await user.paste('123-456');
+    expect(campoCodigoLogin).toHaveValue('123456');
     await user.click(screen.getByRole('button', { name: 'Verificar código' }));
 
     expect(await screen.findByText('Panel inicio')).toBeVisible();
@@ -199,7 +210,10 @@ describe('verificación en dos pasos en el panel', () => {
     expect(await screen.findByText('se•••@parroquia.test')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Mi cuenta' })).toBeVisible();
 
-    await user.type(screen.getByLabelText('Código de verificación'), '123456');
+    const campoCodigoAviso = screen.getByLabelText('Código de verificación');
+    await user.click(campoCodigoAviso);
+    await user.paste('123 456');
+    expect(campoCodigoAviso).toHaveValue('123456');
     await user.click(screen.getByRole('button', { name: 'Verificar código' }));
 
     expect(await screen.findByText(/Sesión renovada\./)).toBeVisible();

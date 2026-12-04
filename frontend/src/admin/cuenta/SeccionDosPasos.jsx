@@ -131,7 +131,7 @@ export default function SeccionDosPasos() {
           </p>
         </div>
 
-        <Insignia tono={activa || exigida ? 'verde' : 'neutro'}>
+        <Insignia variante={activa || exigida ? 'exito' : 'neutro'}>
           {exigida ? 'Exigida por el administrador' : activa ? 'Activa' : 'Desactivada'}
         </Insignia>
       </div>
@@ -223,7 +223,6 @@ export default function SeccionDosPasos() {
             name="codigoActivar"
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={6}
             ayuda="Es de un solo uso y vence en 10 minutos."
             value={codigo}
             onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
