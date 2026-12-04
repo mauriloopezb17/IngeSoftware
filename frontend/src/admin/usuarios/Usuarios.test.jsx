@@ -74,6 +74,7 @@ describe('gestión de usuarios', () => {
     await u.type(within(dialogo).getByLabelText('Correo electrónico'), 'ADMIN@parroquia.test');
     await u.type(within(dialogo).getByLabelText('Teléfono'), ' +591 7123-4567 ');
     await u.type(within(dialogo).getByLabelText('Cargo'), 'Secretaria de prueba');
+    await u.click(within(dialogo).getByLabelText(/Escribir una contraseña inicial/));
     await u.type(within(dialogo).getByLabelText('Contraseña inicial'), 'corta');
     await u.click(within(dialogo).getByRole('button', { name: 'Crear usuario' }));
     expect(await within(dialogo).findByText(/al menos 10 caracteres/i)).toBeInTheDocument();
@@ -194,6 +195,7 @@ describe('gestión de usuarios', () => {
 
     const grupoCheck = await within(dialogo).findByLabelText('Monaguillos');
     await u.click(grupoCheck);
+    await u.click(within(dialogo).getByLabelText(/Escribir una contraseña inicial/));
     await u.type(within(dialogo).getByLabelText('Contraseña inicial'), 'Clave-Segura-2026');
     await u.click(within(dialogo).getByRole('button', { name: 'Crear usuario' }));
 
@@ -219,5 +221,80 @@ describe('gestión de usuarios', () => {
     expect(within(paginacion).getByText('Página 1 de 2 · 4 en total')).toBeInTheDocument();
     await u.click(within(paginacion).getByRole('button', { name: /Siguiente/ }));
     expect(await screen.findByText('Página 2 de 2 · 4 en total')).toBeInTheDocument();
+  });
+
+  it('crea cuenta con invitación, muestra insignia, filtra por acceso, reenvía invitación y exige dos pasos', async () => {
+    await entrar('admin');
+    montar();
+    const u = userEvent.setup({ delay: null });
+
+    await screen.findByRole('table', { name: 'Usuarios' });
+    await u.click(screen.getByRole('button', { name: /Nuevo usuario/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Nuevo usuario' });
+
+    await u.type(within(dialogo).getByLabelText('Nombre completo'), 'Invitada Prueba');
+    await u.type(within(dialogo).getByLabelText('Correo electrónico'), 'invitada@parroquia.test');
+    expect(within(dialogo).getByLabelText(/Enviarle una invitación por correo/)).toBeChecked();
+    await u.click(within(dialogo).getByRole('button', { name: 'Crear usuario' }));
+
+    expect(await screen.findByText('Invitada Prueba')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('table', { name: 'Usuarios' })).getByText('Invitación pendiente'),
+    ).toBeInTheDocument();
+
+    // Filtrar por estado de acceso
+    await u.selectOptions(screen.getByLabelText('Acceso'), 'INVITACION_PENDIENTE');
+    const tablaFiltrada = await screen.findByRole('table', { name: 'Usuarios' });
+    expect(within(tablaFiltrada).getByText('Invitada Prueba')).toBeInTheDocument();
+    expect(within(tablaFiltrada).queryByText('admin@parroquia.test')).not.toBeInTheDocument();
+
+    // Editar: reenviar invitación, enviar enlace y exigir dos pasos
+    await u.click(screen.getByRole('button', { name: 'Editar a Invitada Prueba' }));
+    const dialogEd = await screen.findByRole('dialog', {
+      name: 'Editar usuario «Invitada Prueba»',
+    });
+
+    await u.click(within(dialogEd).getByRole('button', { name: 'Reenviar invitación' }));
+    await u.click(within(dialogEd).getByRole('button', { name: 'Confirmar envío' }));
+    expect(
+      await screen.findByText(/Se reenvió la invitación a «invitada@parroquia.test»/),
+    ).toBeInTheDocument();
+
+    await u.click(
+      within(dialogEd).getByRole('button', {
+        name: 'Enviar enlace para restablecer la contraseña',
+      }),
+    );
+    await u.click(within(dialogEd).getByRole('button', { name: 'Confirmar envío' }));
+    expect(
+      await screen.findByText(
+        /Se envió un enlace para restablecer la contraseña a «invitada@parroquia.test»/,
+      ),
+    ).toBeInTheDocument();
+
+    await u.click(within(dialogEd).getByLabelText('Exigir verificación en dos pasos'));
+    await u.click(within(dialogEd).getByRole('button', { name: 'Guardar cambios' }));
+    expect(await screen.findByText('Verificación en dos pasos')).toBeInTheDocument();
+  }, 15000);
+
+  it('deshabilita la invitación por correo cuando correoHabilitado es false', async () => {
+    await entrar('admin');
+    server.use(
+      http.get(api('/admin/usuarios/configuracion'), () =>
+        HttpResponse.json({ datos: { correoHabilitado: false } }),
+      ),
+    );
+    montar();
+    const u = userEvent.setup({ delay: null });
+
+    await screen.findByRole('table', { name: 'Usuarios' });
+    await u.click(screen.getByRole('button', { name: /Nuevo usuario/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Nuevo usuario' });
+
+    const radioInv = await within(dialogo).findByLabelText(/Enviarle una invitación por correo/);
+    expect(radioInv).toBeDisabled();
+    expect(
+      within(dialogo).getByLabelText(/Escribir una contraseña inicial/),
+    ).toBeChecked();
   });
 });

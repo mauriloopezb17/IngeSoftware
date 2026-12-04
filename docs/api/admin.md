@@ -1291,6 +1291,8 @@ Solo el Administrador (`usuarios.gestionar`). Los usuarios no se eliminan, se **
   },
   "gruposAsignados": [],
   "activo": true,
+  "estadoAcceso": "ACTIVA",
+  "dosPasos": { "activa": false, "exigida": false },
   "fechaUltimoAcceso": "2026-11-12T09:02:17-04:00",
   "fechaCreacion": "2026-10-26T10:12:37-04:00"
 }
@@ -1300,11 +1302,14 @@ Nunca se devuelve el hash de la contraseña.
 
 | Método y ruta                                         | Descripción                                                                                                                       |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/admin/usuarios`                             | Paginada. Filtros: `rol` (código), `sede`, `activo`, `buscar` (nombre, correo o cargo). Orden: `nombreCompleto` (por defecto).    |
+| `GET /api/admin/usuarios`                             | Paginada. Filtros: `rol` (código), `sede`, `activo`, `estadoAcceso`, `buscar` (nombre, correo o cargo). Orden: `nombreCompleto`. |
+| `GET /api/admin/usuarios/configuracion`               | Devuelve `{ "datos": { "correoHabilitado": true|false } }` para saber si se pueden enviar invitaciones.                           |
 | `GET /api/admin/usuarios/:id`                         | Un usuario.                                                                                                                       |
-| `POST /api/admin/usuarios`                            | Crea. `201`.                                                                                                                      |
-| `PATCH /api/admin/usuarios/:id`                       | Edita nombre, correo, teléfono, cargo, rol, sede o `activo`.                                                                      |
+| `POST /api/admin/usuarios`                            | Crea con `contrasena` o `enviarInvitacion: true`. `201`.                                                                          |
+| `PATCH /api/admin/usuarios/:id`                       | Edita nombre, correo, teléfono, cargo, rol, sede, `activo` o `dosPasosExigido`.                                                   |
 | `POST /api/admin/usuarios/:id/restablecer-contrasena` | `{ "contrasenaNueva": "..." }` (mínimo 10 caracteres). `204`.                                                                     |
+| `POST /api/admin/usuarios/:id/reenviar-invitacion`    | Reenvía la invitación (72 h) si la cuenta aún no fue activada. `204`.                                                             |
+| `POST /api/admin/usuarios/:id/enviar-enlace-contrasena` | Envía un enlace de restablecimiento (30 min, máximo 3 por hora y cuenta). `204`.                                                |
 | `GET /api/admin/usuarios/exportar`                    | Exporta el listado filtrado a CSV (incluye columnas `Cargo` y `Teléfono`).                                                        |
 
 **Cuerpo de `POST`:**
@@ -1317,12 +1322,16 @@ Nunca se devuelve el hash de la contraseña.
   "cargo": "Secretaria parroquial",
   "rol": "SECRETARIA",
   "sedeId": 1,
-  "contrasena": "Temporal-Obrajes-2026",
+  "enviarInvitacion": true,
   "activo": true
 }
 ```
 
 Reglas:
+
+- Debe enviarse exactamente uno de `contrasena` (mínimo 10 caracteres) o `enviarInvitacion: true`. No se puede invitar con `activo: false` (`400`) ni con el correo desactivado (`503`).
+- `estadoAcceso` puede ser `ACTIVA`, `INVITACION_PENDIENTE` (enlace vigente de 72 h) o `INVITACION_VENCIDA`.
+- `dosPasosExigido` en `PATCH`: pasarlo a `true` con el correo desactivado responde `409 CONFLICTO`.
 
 - `correo` único, sin distinguir mayúsculas (`409 CONFLICTO`).
 - `telefono`: opcional (`null` para borrarlo). Se guardan solo los dígitos y un `+` inicial; debe tener entre 7 y 15 dígitos. En la bitácora queda como `"[dato personal]"`.

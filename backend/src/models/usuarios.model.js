@@ -13,6 +13,8 @@ const seleccionSesion = (columnasExtra = '') => `
          u.fecha_ultimo_acceso,
          -- Bloque B (ola 1): validez de sesiones
          u.sesiones_validas_desde,
+         u.dos_pasos,
+         u.dos_pasos_exigido,
          r.nombre AS rol_nombre,
          s.id     AS sede_id,
          s.nombre AS sede_nombre,
@@ -32,8 +34,8 @@ export async function buscarPorCorreo(correoEnMinusculas) {
 }
 
 // Usuario de una sesión abierta (sin el hash). Se lee de la base en cada petición.
-export async function buscarPorId(id) {
-  const { rows } = await consultar(`${seleccionSesion()} WHERE u.id = $1`, [id]);
+export async function buscarPorId(id, db = { consultar }) {
+  const { rows } = await db.consultar(`${seleccionSesion()} WHERE u.id = $1`, [id]);
   return rows[0];
 }
 
@@ -44,7 +46,13 @@ export async function obtenerHashContrasena(id, db = { consultar }) {
 
 // "db" permite ejecutarlo dentro de una transacción (ej. junto con la bitácora).
 export async function actualizarContrasena(id, hashContrasena, db = { consultar }) {
-  await db.consultar('UPDATE usuario SET hash_contrasena = $2 WHERE id = $1', [id, hashContrasena]);
+  await db.consultar(
+    `UPDATE usuario
+        SET hash_contrasena = $2,
+            cuenta_activada_en = COALESCE(cuenta_activada_en, now())
+      WHERE id = $1`,
+    [id, hashContrasena],
+  );
 }
 
 export async function cerrarSesiones(id, db = { consultar }) {
@@ -54,6 +62,10 @@ export async function cerrarSesiones(id, db = { consultar }) {
     [id, ahora],
   );
   return rows[0]?.sesiones_validas_desde;
+}
+
+export async function actualizarDosPasos(id, activa, db = { consultar }) {
+  await db.consultar('UPDATE usuario SET dos_pasos = $2 WHERE id = $1', [id, Boolean(activa)]);
 }
 
 export async function gruposAsignadosDe(usuarioId, db = { consultar }) {
@@ -151,6 +163,17 @@ const COLUMNAS_ADMIN = `
   u.telefono,
   u.cargo,
   u.activo,
+  u.cuenta_activada_en,
+  u.dos_pasos,
+  u.dos_pasos_exigido,
+  EXISTS (
+    SELECT 1
+      FROM token_cuenta tc
+     WHERE tc.usuario_id = u.id
+       AND tc.proposito = 'INVITACION'
+       AND tc.usado_en IS NULL
+       AND tc.expira_en > now()
+  ) AS tiene_invitacion_vigente,
   u.fecha_ultimo_acceso,
   u.fecha_creacion,
   r.nombre AS rol_nombre,
@@ -163,7 +186,7 @@ const UNIONES_ADMIN = `
   JOIN rol r ON r.id = u.rol_id
   LEFT JOIN sede s ON s.id = u.sede_id`;
 
-function construirFiltrosAdmin({ rolNombres, sedeSlug, activo, patron, sinAcentos }) {
+function construirFiltrosAdmin({ rolNombres, sedeSlug, activo, estadoAcceso, patron, sinAcentos }) {
   const parametros = [];
   const condiciones = ['TRUE'];
   const agregar = (valor) => {
@@ -180,6 +203,31 @@ function construirFiltrosAdmin({ rolNombres, sedeSlug, activo, patron, sinAcento
   if (activo !== undefined) {
     condiciones.push(`u.activo = ${agregar(activo)}`);
   }
+  if (estadoAcceso === 'ACTIVA') {
+    condiciones.push('u.cuenta_activada_en IS NOT NULL');
+  } else if (estadoAcceso === 'INVITACION_PENDIENTE') {
+    condiciones.push(
+      `u.cuenta_activada_en IS NULL AND EXISTS (
+        SELECT 1
+          FROM token_cuenta tc
+         WHERE tc.usuario_id = u.id
+           AND tc.proposito = 'INVITACION'
+           AND tc.usado_en IS NULL
+           AND tc.expira_en > now()
+      )`,
+    );
+  } else if (estadoAcceso === 'INVITACION_VENCIDA') {
+    condiciones.push(
+      `u.cuenta_activada_en IS NULL AND NOT EXISTS (
+        SELECT 1
+          FROM token_cuenta tc
+         WHERE tc.usuario_id = u.id
+           AND tc.proposito = 'INVITACION'
+           AND tc.usado_en IS NULL
+           AND tc.expira_en > now()
+      )`,
+    );
+  }
   if (patron !== undefined) {
     const p = agregar(patron);
     condiciones.push(
@@ -191,13 +239,14 @@ function construirFiltrosAdmin({ rolNombres, sedeSlug, activo, patron, sinAcento
 }
 
 export async function listarAdmin(
-  { rolNombres, sedeSlug, activo, patron, sinAcentos, orden, limite, desplazamiento },
+  { rolNombres, sedeSlug, activo, estadoAcceso, patron, sinAcentos, orden, limite, desplazamiento },
   db = { consultar },
 ) {
   const { where, parametros } = construirFiltrosAdmin({
     rolNombres,
     sedeSlug,
     activo,
+    estadoAcceso,
     patron,
     sinAcentos,
   });
@@ -278,16 +327,27 @@ export async function crearAdmin(
     cargo = null,
     hashContrasena,
     activo = true,
+    cuentaActivada = true,
   },
   db = { consultar },
 ) {
   const { rows } = await db.consultar(
-    `INSERT INTO usuario (rol_id, sede_id, nombre_completo, correo, telefono, cargo, hash_contrasena, activo)
-     SELECT r.id, $2, $3, $4, $5, $6, $7, $8
+    `INSERT INTO usuario (rol_id, sede_id, nombre_completo, correo, telefono, cargo, hash_contrasena, activo, cuenta_activada_en)
+     SELECT r.id, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $9 THEN now() ELSE NULL END
        FROM rol r
       WHERE r.nombre = $1
      RETURNING *`,
-    [rolNombre, sedeId, nombreCompleto, correo, telefono, cargo, hashContrasena, activo],
+    [
+      rolNombre,
+      sedeId,
+      nombreCompleto,
+      correo,
+      telefono,
+      cargo,
+      hashContrasena,
+      activo,
+      cuentaActivada,
+    ],
   );
   return rows[0];
 }
@@ -305,6 +365,7 @@ const COLUMNAS_ACTUALIZABLES = {
   telefono: 'telefono',
   cargo: 'cargo',
   activo: 'activo',
+  dosPasosExigido: 'dos_pasos_exigido',
 };
 
 export async function actualizar(id, cambios, db = { consultar }) {

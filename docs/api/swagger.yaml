@@ -1618,8 +1618,36 @@ paths:
                   permisos:
                     - avisos.gestionar
                     - eventos.gestionar
+                  dosPasos:
+                    activa: false
+                    exigida: false
                   fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
+        "202":
+          description: La cuenta requiere verificación en dos pasos; se envió un código de 6 dígitos por correo y se emitió `parroquia_verificacion`.
+          headers:
+            Set-Cookie:
+              description: Cookie `parroquia_verificacion` (`HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, 10 minutos).
+              schema:
+                type: string
+                example: parroquia_verificacion=<jwt>; Path=/api/auth; HttpOnly; SameSite=Strict; Max-Age=600
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/AvisoVerificacionLogin"
+              example:
+                datos:
+                  requiereCodigo: true
+                  correoParcial: us•••@ejemplo.test
+                  expiraEn: "2026-11-12T08:41:05-04:00"
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -1628,6 +1656,8 @@ paths:
           $ref: "#/components/responses/SinPermiso"
         "429":
           $ref: "#/components/responses/DemasiadasSolicitudes"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
 
   /auth/logout:
     post:
@@ -1687,6 +1717,9 @@ paths:
                   permisos:
                     - usuarios.gestionar
                     - documentacion.ver
+                  dosPasos:
+                    activa: false
+                    exigida: false
                   fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
         "401":
@@ -1745,6 +1778,9 @@ paths:
                   permisos:
                     - avisos.gestionar
                     - eventos.gestionar
+                  dosPasos:
+                    activa: false
+                    exigida: false
                   fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
         "400":
@@ -1800,6 +1836,97 @@ paths:
   # <<< sesion <<<
 
   # >>> sesion-recuperacion (dueño: B) >>>
+  /auth/login/verificar:
+    post:
+      operationId: verificarCodigoInicioSesion
+      summary: Verificar el código de 6 dígitos para completar el inicio de sesión
+      description: |
+        Valida el código enviado por correo usando la cookie `parroquia_verificacion`.
+        Si es correcto, borra la cookie temporal y abre la sesión normal (`parroquia_sesion`).
+      tags:
+        - Recuperación y cuenta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoVerificarCodigo"
+            example:
+              codigo: "123456"
+      responses:
+        "200":
+          description: Código verificado; sesión iniciada.
+          headers:
+            Set-Cookie:
+              description: Cookie `parroquia_sesion` y borrado de `parroquia_verificacion`.
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioSesion"
+              example:
+                datos:
+                  id: 3
+                  nombreCompleto: Usuario de ejemplo
+                  correo: usuario@ejemplo.test
+                  telefono: null
+                  cargo: Secretaria parroquial (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  permisos:
+                    - avisos.gestionar
+                  dosPasos:
+                    activa: true
+                    exigida: false
+                  fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
+                  sesionExpiraEn: "2026-11-12T16:31:05-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+
+  /auth/login/reenviar-codigo:
+    post:
+      operationId: reenviarCodigoInicioSesion
+      summary: Reenviar el código de verificación al correo durante el inicio de sesión
+      description: |
+        Anula el código anterior y envía uno nuevo de 6 dígitos. Exige espera de **60 segundos**
+        entre reenvíos, máximo **5 reenvíos** por inicio de sesión y **10 códigos** por cuenta y hora.
+      tags:
+        - Recuperación y cuenta
+      security: []
+      responses:
+        "204":
+          description: Nuevo código enviado por correo.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
   /auth/recuperar-contrasena:
     post:
       operationId: solicitarRecuperacionContrasena
@@ -1910,14 +2037,3469 @@ paths:
           $ref: "#/components/responses/ErrorValidacion"
         "429":
           $ref: "#/components/responses/DemasiadasSolicitudes"
+
+  /auth/dos-pasos/activar:
+    post:
+      operationId: activarDosPasos
+      summary: Enviar código por correo para activar la verificación en dos pasos
+      description: |
+        Envía un código de 6 dígitos (válido 10 minutos) al correo del usuario
+        autenticado. Exige espera de **60 segundos** y máximo **10 códigos** por
+        cuenta y hora.
+      tags:
+        - Recuperación y cuenta
+      security:
+        - cookieSesion: []
+      responses:
+        "202":
+          description: Código de activación enviado por correo.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/AvisoActivarDosPasos"
+              example:
+                datos:
+                  correoParcial: us•••@ejemplo.test
+                  expiraEn: "2026-11-12T08:41:05-04:00"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /auth/dos-pasos/confirmar:
+    post:
+      operationId: confirmarDosPasos
+      summary: Confirmar la activación de la verificación en dos pasos
+      description: |
+        Valida el código de 6 dígitos enviado por correo, activa `dos_pasos`,
+        registra el cambio en la bitácora y envía un correo de aviso.
+      tags:
+        - Recuperación y cuenta
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoVerificarCodigo"
+            example:
+              codigo: "123456"
+      responses:
+        "204":
+          description: Verificación en dos pasos activada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /auth/dos-pasos/desactivar:
+    post:
+      operationId: desactivarDosPasos
+      summary: Desactivar la verificación en dos pasos de la cuenta actual
+      description: |
+        Desactiva `dos_pasos` tras comprobar la contraseña actual. Rechaza con
+        `409` si el administrador exige la verificación en la cuenta.
+      tags:
+        - Recuperación y cuenta
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoDesactivarDosPasos"
+            example:
+              contrasena: ContrasenaDeEjemplo2026!
+      responses:
+        "204":
+          description: Verificación en dos pasos desactivada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
   # <<< sesion-recuperacion <<<
 
   # >>> sesion-cuenta (dueño: C) >>>
-  # (vacío: lo completa C tras fusionarse A)
+  /auth/activar-cuenta/validar:
+    post:
+      operationId: validarInvitacionCuenta
+      summary: Validar enlace de activación por invitación
+      description: Comprueba sin consumirlo si un enlace de invitación está vigente y la cuenta está activa.
+      tags:
+        - Recuperación y cuenta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoValidarTokenInvitacion"
+            example:
+              token: token-de-invitacion-de-ejemplo
+      responses:
+        "200":
+          description: Resultado de la validación del enlace.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaValidarTokenRecuperacion"
+              example:
+                datos:
+                  valido: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+
+  /auth/activar-cuenta:
+    post:
+      operationId: activarCuentaPorInvitacion
+      summary: Activar cuenta invitada y elegir contraseña
+      description: |
+        Activa la cuenta con la contraseña elegida por la persona, anula los demás enlaces
+        pendientes y abre la sesión directamente mediante la cookie `parroquia_sesion`.
+      tags:
+        - Recuperación y cuenta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoActivarCuenta"
+            example:
+              token: token-de-invitacion-de-ejemplo
+              contrasenaNueva: ContrasenaDeEjemplo2026!
+      responses:
+        "200":
+          description: Cuenta activada y sesión iniciada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioSesion"
+              example:
+                datos:
+                  id: 6
+                  nombreCompleto: Usuario Invitado (de ejemplo)
+                  correo: invitado@ejemplo.test
+                  telefono: null
+                  cargo: Secretaria parroquial (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  permisos:
+                    - avisos.gestionar
+                    - eventos.gestionar
+                  dosPasos:
+                    activa: false
+                    exigida: false
+                  fechaUltimoAcceso: "2026-12-04T10:00:00-04:00"
+                  sesionExpiraEn: "2026-12-04T18:00:00-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
   # <<< sesion-cuenta <<<
 
   # >>> panel-contenido (dueño: A) >>>
-  # (vacío: lo completa A en la ola 2)
+  /admin/catalogos:
+    get:
+      operationId: obtenerCatalogosPanel
+      summary: Obtener catálogos para los selectores del panel
+      description: |
+        Devuelve todas las enumeraciones y catálogos editables utilizados en los
+        formularios y filtros del panel. Disponible para todos los roles con sesión,
+        incluido el Coordinador de grupo.
+      tags:
+        - Catálogos del panel
+      security:
+        - cookieSesion: []
+      responses:
+        "200":
+          description: Catálogos del panel agrupados por tipo.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/CatalogosPanel"
+              example:
+                datos:
+                  roles:
+                    - id: 1
+                      codigo: ADMINISTRADOR
+                      nombre: Administrador
+                  tiposSede:
+                    - id: 1
+                      codigo: PARROQUIA
+                      nombre: Parroquia
+                  estadosPublicacion:
+                    - id: 1
+                      codigo: BORRADOR
+                      nombre: Borrador
+                  tiposPublicacion:
+                    - id: 1
+                      codigo: AVISO
+                      nombre: Aviso
+                  categorias:
+                    - id: 1
+                      nombre: Comunidad (de ejemplo)
+                      slug: comunidad
+                  categoriasEvento:
+                    - id: 1
+                      nombre: Liturgia (de ejemplo)
+                      colorHex: "#E2AD11"
+                  tiposHorario:
+                    - id: 1
+                      nombre: Santa Misa
+                  redesSociales:
+                    - id: 1
+                      nombre: Facebook
+                      icono: facebook
+                  tiposBloque:
+                    - id: 1
+                      codigo: cita
+                      nombre: Cita
+                      esquemaValidacion: {}
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+
+  /admin/multimedia:
+    get:
+      operationId: listarMultimediaPanel
+      summary: Listar archivos de la biblioteca multimedia
+      description: |
+        Devuelve la lista paginada de archivos de la biblioteca. Fuera del Administrador,
+        solo devuelve los archivos de la sede del usuario (`403` si solicita otra sede).
+      tags:
+        - Multimedia
+      security:
+        - cookieSesion: []
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          description: Slug de la sede (solo Administrador puede filtrar otra sede).
+          schema:
+            type: string
+        - name: clase
+          in: query
+          required: false
+          description: Clase de archivo.
+          schema:
+            type: string
+            enum: [IMAGEN, VIDEO, DOCUMENTO]
+        - name: enUso
+          in: query
+          required: false
+          description: Filtra por archivos en uso (`true` o `false`).
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [fechaSubida, -fechaSubida, tamanoBytes, -tamanoBytes]
+            default: -fechaSubida
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+      responses:
+        "200":
+          description: Lista paginada de archivos multimedia.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArchivoMultimediaPanel"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    url: https://cdn.ejemplo.test/sedes/parroquia-central/2026/11/foto.webp
+                    nombreOriginal: foto-ejemplo.jpg
+                    tipoMime: image/webp
+                    tamanoBytes: 245760
+                    ancho: 1200
+                    alto: 800
+                    variantes:
+                      - ancho: 480
+                        url: https://cdn.ejemplo.test/sedes/parroquia-central/2026/11/foto-480w.webp
+                    textoAlternativo: Imagen de ejemplo
+                    sede:
+                      id: 1
+                      nombre: Parroquia Central (de ejemplo)
+                      slug: parroquia-central
+                    subidoPor:
+                      id: 1
+                      nombreCompleto: Usuario de ejemplo
+                    fechaSubida: "2026-11-12T10:00:00-04:00"
+                    enUso: false
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+    post:
+      operationId: subirArchivoMultimedia
+      summary: Subir un archivo a la biblioteca multimedia
+      description: |
+        Sube una imagen (JPEG, PNG, WebP), video (MP4, WebM) o documento PDF mediante
+        `multipart/form-data`. Las imágenes se convierten a WebP y generan variantes.
+        Si no hay almacenamiento configurado responde `503`.
+      tags:
+        - Multimedia
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - multimedia.subir
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CuerpoSubirMultimedia"
+      responses:
+        "201":
+          description: Archivo subido y registrado.
+          headers:
+            Location:
+              description: Ruta del nuevo recurso creado.
+              schema:
+                type: string
+                example: /api/admin/multimedia/1
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ArchivoMultimediaPanel"
+              example:
+                datos:
+                  id: 1
+                  url: https://cdn.ejemplo.test/sedes/parroquia-central/2026/11/foto.webp
+                  nombreOriginal: foto-ejemplo.jpg
+                  tipoMime: image/webp
+                  tamanoBytes: 245760
+                  ancho: 1200
+                  alto: 800
+                  variantes: []
+                  textoAlternativo: Imagen de ejemplo
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  subidoPor:
+                    id: 1
+                    nombreCompleto: Usuario de ejemplo
+                  fechaSubida: "2026-11-12T10:00:00-04:00"
+                  enUso: false
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "413":
+          description: El archivo supera el tamaño máximo permitido para su clase.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  codigo: ARCHIVO_DEMASIADO_GRANDE
+                  mensaje: El archivo supera el límite permitido.
+                  detalles: []
+        "415":
+          description: El tipo real del archivo no está permitido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  codigo: TIPO_NO_PERMITIDO
+                  mensaje: El archivo no es de un tipo permitido.
+                  detalles: []
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /admin/multimedia/exportar:
+    get:
+      operationId: exportarMultimediaCsv
+      summary: Exportar biblioteca multimedia a CSV
+      description: Exporta a CSV (UTF-8 con BOM) el listado filtrado de archivos multimedia de la sede.
+      tags:
+        - Multimedia
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - multimedia.exportar
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: clase
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [IMAGEN, VIDEO, DOCUMENTO]
+        - name: enUso
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [fechaSubida, -fechaSubida, tamanoBytes, -tamanoBytes]
+            default: -fechaSubida
+      responses:
+        "200":
+          description: Archivo CSV descargable.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="multimedia.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "422":
+          description: La exportación supera el límite de 10 000 filas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  codigo: DEMASIADOS_REGISTROS
+                  mensaje: La exportación supera el límite máximo permitido.
+                  detalles: []
+
+  /admin/multimedia/{id}:
+    get:
+      operationId: obtenerDetalleMultimediaPanel
+      summary: Obtener detalle de un archivo multimedia
+      description: Devuelve los metadatos de un archivo. Responde `403` si pertenece a otra sede.
+      tags:
+        - Multimedia
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle del archivo multimedia.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ArchivoMultimediaPanel"
+              example:
+                datos:
+                  id: 1
+                  url: https://cdn.ejemplo.test/sedes/parroquia-central/2026/11/foto.webp
+                  nombreOriginal: foto-ejemplo.jpg
+                  tipoMime: image/webp
+                  tamanoBytes: 245760
+                  ancho: 1200
+                  alto: 800
+                  variantes: []
+                  textoAlternativo: Imagen de ejemplo
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  subidoPor:
+                    id: 1
+                    nombreCompleto: Usuario de ejemplo
+                  fechaSubida: "2026-11-12T10:00:00-04:00"
+                  enUso: false
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    patch:
+      operationId: editarMultimediaPanel
+      summary: Actualizar texto alternativo de un archivo
+      description: Actualiza `textoAlternativo` (enviar `null` o cadena vacía lo borra). Responde `403` si pertenece a otra sede.
+      tags:
+        - Multimedia
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - multimedia.subir
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarMultimedia"
+            example:
+              textoAlternativo: Descripción accesible de ejemplo
+      responses:
+        "200":
+          description: Archivo actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ArchivoMultimediaPanel"
+              example:
+                datos:
+                  id: 1
+                  url: https://cdn.ejemplo.test/sedes/parroquia-central/2026/11/foto.webp
+                  nombreOriginal: foto-ejemplo.jpg
+                  tipoMime: image/webp
+                  tamanoBytes: 245760
+                  ancho: 1200
+                  alto: 800
+                  variantes: []
+                  textoAlternativo: Descripción accesible de ejemplo
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  subidoPor:
+                    id: 1
+                    nombreCompleto: Usuario de ejemplo
+                  fechaSubida: "2026-11-12T10:00:00-04:00"
+                  enUso: false
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    delete:
+      operationId: eliminarMultimediaPanel
+      summary: Eliminar un archivo multimedia
+      description: |
+        Elimina el archivo del almacenamiento y de la base de datos. Fuera del Administrador,
+        solo se permite borrar archivos subidos por el propio usuario y de su sede.
+        Si el archivo está en uso responde `409 CONFLICTO`.
+      tags:
+        - Multimedia
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - multimedia.eliminar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Archivo eliminado correctamente.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /admin/publicaciones:
+    get:
+      operationId: listarPublicacionesPanel
+      summary: Listar avisos, noticias y notas de prensa del panel
+      description: |
+        Devuelve las publicaciones de la sede del usuario (el Administrador puede filtrar
+        cualquier sede). El Coordinador de grupo solo ve noticias y notas de prensa de sus
+        grupos asignados. Los permisos se evalúan por fila y se devuelven en `acciones`.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tipo
+          in: query
+          required: false
+          description: Códigos separados por comas (`AVISO`, `NOTICIA`, `NOTA_DE_PRENSA`).
+          schema:
+            type: string
+        - name: estado
+          in: query
+          required: false
+          description: Códigos separados por comas (`BORRADOR`, `EN_REVISION`, `PUBLICADO`, `ARCHIVADO`).
+          schema:
+            type: string
+        - name: categoria
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: autor
+          in: query
+          required: false
+          description: Id numérico del autor o `yo`.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - fechaCreacion
+              - -fechaCreacion
+              - fechaPublicacion
+              - -fechaPublicacion
+              - titulo
+              - -titulo
+            default: -fechaCreacion
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+      responses:
+        "200":
+          description: Lista paginada de publicaciones del panel (sin `contenido`).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PublicacionResumenPanel"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 10
+                    sede:
+                      id: 1
+                      nombre: Parroquia Central (de ejemplo)
+                      slug: parroquia-central
+                    tipo:
+                      codigo: NOTICIA
+                      nombre: Noticia
+                    estado:
+                      codigo: BORRADOR
+                      nombre: Borrador
+                    titulo: Noticia de ejemplo en el panel
+                    slug: noticia-de-ejemplo-en-el-panel
+                    resumen: Resumen de ejemplo.
+                    categoria: null
+                    imagenPortada: null
+                    urlExterna: null
+                    abrirEnlaceDirecto: false
+                    destacada: false
+                    fechaPublicacion: null
+                    fechaExpiracion: null
+                    autor:
+                      id: 1
+                      nombreCompleto: Autor de ejemplo
+                    revision: null
+                    fechaCreacion: "2026-11-12T09:00:00-04:00"
+                    visibleEnPortal: false
+                    acciones: [editar, enviar_revision, eliminar]
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+    post:
+      operationId: crearPublicacionPanel
+      summary: Crear un aviso, noticia o nota de prensa
+      description: |
+        Crea una publicación en estado `BORRADOR`. Exige `avisos.gestionar` para avisos o
+        `noticias.redactar` para noticias y notas de prensa. El Coordinador solo puede crear
+        noticias etiquetadas con al menos uno de sus grupos asignados y sin sacramentos.
+        Responde `403` si falta permiso o si se indica otra sede sin ser Administrador;
+        `409` si el slug ya existe en la sede.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearPublicacion"
+            example:
+              tipo: NOTICIA
+              titulo: Noticia de ejemplo en el panel
+              resumen: Resumen de ejemplo.
+              contenido:
+                formato: blocknote
+                version: 1
+                bloques: []
+              abrirEnlaceDirecto: false
+              destacada: false
+      responses:
+        "201":
+          description: Publicación creada en borrador.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /api/admin/publicaciones/10
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  titulo: Noticia de ejemplo en el panel
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: null
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [editar, enviar_revision, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/exportar:
+    get:
+      operationId: exportarPublicacionesCsv
+      summary: Exportar listado de publicaciones a CSV
+      description: Exporta a CSV el listado filtrado de publicaciones de la sede.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - publicaciones.exportar
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tipo
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: estado
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: categoria
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: autor
+          in: query
+          required: false
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - fechaCreacion
+              - -fechaCreacion
+              - fechaPublicacion
+              - -fechaPublicacion
+              - titulo
+              - -titulo
+            default: -fechaCreacion
+      responses:
+        "200":
+          description: Archivo CSV descargable.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="publicaciones.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "422":
+          description: La exportación supera el límite de 10 000 filas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  codigo: DEMASIADOS_REGISTROS
+                  mensaje: La exportación supera el límite máximo permitido.
+                  detalles: []
+
+  /admin/publicaciones/{id}:
+    get:
+      operationId: obtenerDetallePublicacionPanel
+      summary: Obtener detalle de una publicación del panel
+      description: Devuelve la publicación completa con `contenido` y relaciones. Responde `403` si es de otra sede o grupo ajeno al Coordinador.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle de la publicación.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  titulo: Noticia de ejemplo en el panel
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: null
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [editar, enviar_revision, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    patch:
+      operationId: editarPublicacionPanel
+      summary: Editar una publicación del panel
+      description: |
+        Actualiza los campos enviados. Responde `403` si el rol no puede editar ese tipo,
+        si pertenece a otra sede o a un grupo ajeno al Coordinador; `409` si el estado actual
+        no permite editar o si el slug ya existe.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarPublicacion"
+            example:
+              titulo: Título actualizado de ejemplo
+      responses:
+        "200":
+          description: Publicación actualizada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  titulo: Título actualizado de ejemplo
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: null
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [editar, enviar_revision, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+    delete:
+      operationId: eliminarPublicacionPanel
+      summary: Eliminar una publicación del panel
+      description: Elimina la publicación si el rol, sede, grupo y estado actual lo permiten (`403` o `409` en caso contrario).
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Publicación eliminada correctamente.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/enviar-revision:
+    post:
+      operationId: enviarPublicacionARevision
+      summary: Enviar una noticia o nota de prensa a revisión
+      description: Pasa una noticia en `BORRADOR` a `EN_REVISION` si cumple los requisitos de publicación. Responde `403` por permiso/sede/grupo y `409` por estado inválido.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Publicación enviada a revisión.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: EN_REVISION
+                    nombre: En revisión
+                  titulo: Noticia de ejemplo en el panel
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: null
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/aprobar:
+    post:
+      operationId: aprobarPublicacionPanel
+      summary: Aprobar una publicación en revisión
+      description: Pasa una publicación en `EN_REVISION` a `PUBLICADO` (exige `noticias.publicar` y misma sede).
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoAprobarPublicacion"
+            example:
+              fechaPublicacion: "2026-11-15T10:00:00-04:00"
+      responses:
+        "200":
+          description: Publicación aprobada y publicada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: PUBLICADO
+                    nombre: Publicado
+                  titulo: Noticia de ejemplo en el panel
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: "2026-11-15T10:00:00-04:00"
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision:
+                    revisadoPor:
+                      id: 2
+                      nombreCompleto: Revisor de ejemplo
+                    fecha: "2026-11-12T11:00:00-04:00"
+                    observacion: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: true
+                  acciones: [editar, archivar, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/rechazar:
+    post:
+      operationId: rechazarPublicacionPanel
+      summary: Rechazar una publicación en revisión
+      description: Devuelve una publicación en `EN_REVISION` a `BORRADOR` dejando una observación obligatoria (exige `noticias.publicar`).
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoRechazarPublicacion"
+            example:
+              observacion: Por favor completa la fecha del encuentro (de ejemplo).
+      responses:
+        "200":
+          description: Publicación devuelta a borrador con observación.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  titulo: Noticia de ejemplo en el panel
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: null
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision:
+                    revisadoPor:
+                      id: 2
+                      nombreCompleto: Revisor de ejemplo
+                    fecha: "2026-11-12T11:00:00-04:00"
+                    observacion: Por favor completa la fecha del encuentro (de ejemplo).
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [editar, enviar_revision, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/publicar:
+    post:
+      operationId: publicarPublicacionPanel
+      summary: Publicar o programar directamente una publicación
+      description: Publica directamente desde `BORRADOR` (exige `avisos.gestionar` o `noticias.publicar` según el tipo, y misma sede).
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoPublicarPublicacion"
+            example:
+              fechaPublicacion: "2026-11-15T10:00:00-04:00"
+              fechaExpiracion: null
+      responses:
+        "200":
+          description: Publicación marcada como `PUBLICADO`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: AVISO
+                    nombre: Aviso
+                  estado:
+                    codigo: PUBLICADO
+                    nombre: Publicado
+                  titulo: Aviso de ejemplo en el panel
+                  slug: aviso-de-ejemplo-en-el-panel
+                  resumen: null
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: "2026-11-15T10:00:00-04:00"
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: true
+                  acciones: [editar, archivar, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/archivar:
+    post:
+      operationId: archivarPublicacionPanel
+      summary: Archivar una publicación publicada
+      description: Pasa una publicación en estado `PUBLICADO` a `ARCHIVADO` si el rol y la sede tienen permiso.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Publicación archivada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: AVISO
+                    nombre: Aviso
+                  estado:
+                    codigo: ARCHIVADO
+                    nombre: Archivado
+                  titulo: Aviso de ejemplo en el panel
+                  slug: aviso-de-ejemplo-en-el-panel
+                  resumen: null
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: "2026-11-15T10:00:00-04:00"
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [restaurar, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/restaurar:
+    post:
+      operationId: restaurarPublicacionPanel
+      summary: Restaurar una publicación archivada a borrador
+      description: Devuelve una publicación en estado `ARCHIVADO` a `BORRADOR` si el rol y la sede tienen permiso.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Publicación restaurada a borrador.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: AVISO
+                    nombre: Aviso
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  titulo: Aviso de ejemplo en el panel
+                  slug: aviso-de-ejemplo-en-el-panel
+                  resumen: null
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: "2026-11-15T10:00:00-04:00"
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [editar, publicar, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/eventos:
+    get:
+      operationId: listarEventosPanel
+      summary: Listar eventos del calendario del panel
+      description: Devuelve los eventos de la sede del usuario (el Administrador puede filtrar cualquier sede).
+      tags:
+        - Eventos
+      security:
+        - cookieSesion: []
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: desde
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: hasta
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: categoria
+          in: query
+          required: false
+          description: Ids de categoría de evento separados por comas.
+          schema:
+            type: string
+        - name: estado
+          in: query
+          required: false
+          description: Códigos separados por comas (`BORRADOR`, `PUBLICADO`, `ARCHIVADO`).
+          schema:
+            type: string
+        - name: finalizados
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [fechaInicio, -fechaInicio]
+            default: fechaInicio
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+      responses:
+        "200":
+          description: Lista paginada de eventos del panel.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EventoPanel"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    sede:
+                      id: 1
+                      nombre: Parroquia Central (de ejemplo)
+                      slug: parroquia-central
+                    estado:
+                      codigo: PUBLICADO
+                      nombre: Publicado
+                    titulo: Encuentro parroquial de ejemplo
+                    descripcion: Descripción de ejemplo
+                    lugar: Templo parroquial (de ejemplo)
+                    fechaInicio: "2026-11-20T19:00:00-04:00"
+                    fechaFin: null
+                    todoElDia: false
+                    categoria:
+                      id: 1
+                      nombre: Liturgia (de ejemplo)
+                      colorHex: "#E2AD11"
+                    imagen: null
+                    detalle: null
+                    idExternoM365: null
+                    creadoPor:
+                      id: 1
+                      nombreCompleto: Usuario de ejemplo
+                    finalizado: false
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+    post:
+      operationId: crearEventoPanel
+      summary: Crear un evento en el calendario
+      description: Crea un evento (por defecto en estado `PUBLICADO`, sin revisión). Exige `eventos.gestionar` y misma sede.
+      tags:
+        - Eventos
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - eventos.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearEvento"
+            example:
+              titulo: Encuentro parroquial de ejemplo
+              descripcion: Descripción de ejemplo
+              lugar: Templo parroquial (de ejemplo)
+              fechaInicio: "2026-11-20T19:00:00-04:00"
+              todoElDia: false
+              categoriaEventoId: 1
+              estado: PUBLICADO
+      responses:
+        "201":
+          description: Evento creado.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /api/admin/eventos/1
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/EventoPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  estado:
+                    codigo: PUBLICADO
+                    nombre: Publicado
+                  titulo: Encuentro parroquial de ejemplo
+                  descripcion: Descripción de ejemplo
+                  lugar: Templo parroquial (de ejemplo)
+                  fechaInicio: "2026-11-20T19:00:00-04:00"
+                  fechaFin: null
+                  todoElDia: false
+                  categoria:
+                    id: 1
+                    nombre: Liturgia (de ejemplo)
+                    colorHex: "#E2AD11"
+                  imagen: null
+                  detalle: null
+                  idExternoM365: null
+                  creadoPor:
+                    id: 1
+                    nombreCompleto: Usuario de ejemplo
+                  finalizado: false
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/eventos/exportar:
+    get:
+      operationId: exportarEventosCsv
+      summary: Exportar listado de eventos a CSV
+      description: Exporta a CSV el listado filtrado de eventos de la sede.
+      tags:
+        - Eventos
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - eventos.exportar
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: desde
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: hasta
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: categoria
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: estado
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: finalizados
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [fechaInicio, -fechaInicio]
+            default: fechaInicio
+      responses:
+        "200":
+          description: Archivo CSV descargable.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="eventos.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "422":
+          description: La exportación supera el límite de 10 000 filas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  codigo: DEMASIADOS_REGISTROS
+                  mensaje: La exportación supera el límite máximo permitido.
+                  detalles: []
+
+  /admin/eventos/{id}:
+    get:
+      operationId: obtenerDetalleEventoPanel
+      summary: Obtener detalle de un evento del panel
+      description: Devuelve el evento completo con su objeto `detalle`. Responde `403` si pertenece a otra sede.
+      tags:
+        - Eventos
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle del evento.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/EventoPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  estado:
+                    codigo: PUBLICADO
+                    nombre: Publicado
+                  titulo: Encuentro parroquial de ejemplo
+                  descripcion: Descripción de ejemplo
+                  lugar: Templo parroquial (de ejemplo)
+                  fechaInicio: "2026-11-20T19:00:00-04:00"
+                  fechaFin: null
+                  todoElDia: false
+                  categoria:
+                    id: 1
+                    nombre: Liturgia (de ejemplo)
+                    colorHex: "#E2AD11"
+                  imagen: null
+                  detalle: null
+                  idExternoM365: null
+                  creadoPor:
+                    id: 1
+                    nombreCompleto: Usuario de ejemplo
+                  finalizado: false
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    patch:
+      operationId: editarEventoPanel
+      summary: Editar un evento del calendario
+      description: Actualiza los campos enviados de un evento. Exige `eventos.gestionar` y misma sede.
+      tags:
+        - Eventos
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - eventos.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarEvento"
+            example:
+              lugar: Salón parroquial (de ejemplo)
+      responses:
+        "200":
+          description: Evento actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/EventoPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  estado:
+                    codigo: PUBLICADO
+                    nombre: Publicado
+                  titulo: Encuentro parroquial de ejemplo
+                  descripcion: Descripción de ejemplo
+                  lugar: Salón parroquial (de ejemplo)
+                  fechaInicio: "2026-11-20T19:00:00-04:00"
+                  fechaFin: null
+                  todoElDia: false
+                  categoria:
+                    id: 1
+                    nombre: Liturgia (de ejemplo)
+                    colorHex: "#E2AD11"
+                  imagen: null
+                  detalle: null
+                  idExternoM365: null
+                  creadoPor:
+                    id: 1
+                    nombreCompleto: Usuario de ejemplo
+                  finalizado: false
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    delete:
+      operationId: eliminarEventoPanel
+      summary: Eliminar un evento del calendario
+      description: Elimina un evento de la sede del usuario. Exige `eventos.gestionar`.
+      tags:
+        - Eventos
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - eventos.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Evento eliminado correctamente.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/eventos/{id}/detalle:
+    patch:
+      operationId: editarDetalleEventoPanel
+      summary: Editar la página de detalle de un evento
+      description: Actualiza el JSONB `detalle` (contenido, dirección, mapa, programa, responsable y enlaces). Exige `eventos.detalle` y misma sede.
+      tags:
+        - Eventos
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - eventos.detalle
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoDetalleEvento"
+            example:
+              detalle:
+                direccion: Av. Principal N.º 100 (de ejemplo)
+                programa:
+                  - hora: "19:00"
+                    actividad: Actividad de ejemplo
+                enlaces: []
+      responses:
+        "200":
+          description: Detalle del evento actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/EventoPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  estado:
+                    codigo: PUBLICADO
+                    nombre: Publicado
+                  titulo: Encuentro parroquial de ejemplo
+                  descripcion: Descripción de ejemplo
+                  lugar: Templo parroquial (de ejemplo)
+                  fechaInicio: "2026-11-20T19:00:00-04:00"
+                  fechaFin: null
+                  todoElDia: false
+                  categoria:
+                    id: 1
+                    nombre: Liturgia (de ejemplo)
+                    colorHex: "#E2AD11"
+                  imagen: null
+                  detalle:
+                    contenido: null
+                    direccion: Av. Principal N.º 100 (de ejemplo)
+                    enlaceMapa: null
+                    programa:
+                      - hora: "19:00"
+                        actividad: Actividad de ejemplo
+                    responsable: null
+                    enlaces: []
+                  idExternoM365: null
+                  creadoPor:
+                    id: 1
+                    nombreCompleto: Usuario de ejemplo
+                  finalizado: false
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/horarios:
+    get:
+      operationId: listarHorariosPanel
+      summary: Listar horarios individuales del panel
+      description: Devuelve los horarios sin agrupar (con su `id`) de la sede del usuario.
+      tags:
+        - Horarios
+      security:
+        - cookieSesion: []
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tipo
+          in: query
+          required: false
+          description: Ids de tipo de horario separados por comas.
+          schema:
+            type: string
+        - name: activo
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [tipo, diaSemana, -diaSemana, horaInicio, -horaInicio]
+            default: tipo
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+      responses:
+        "200":
+          description: Lista paginada de horarios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/HorarioPanel"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    sede:
+                      id: 1
+                      nombre: Parroquia Central (de ejemplo)
+                      slug: parroquia-central
+                    tipo:
+                      id: 1
+                      nombre: Santa Misa
+                    diaSemana: 7
+                    horaInicio: "10:00"
+                    horaFin: null
+                    descripcion: Misa dominical de ejemplo
+                    activo: true
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+    post:
+      operationId: crearHorarioPanel
+      summary: Crear un horario
+      description: Registra un horario para un tipo y día de la semana (1=lunes a 7=domingo). Exige `horarios.gestionar`.
+      tags:
+        - Horarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - horarios.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearHorario"
+            example:
+              tipoHorarioId: 1
+              diaSemana: 7
+              horaInicio: "10:00"
+              horaFin: null
+              descripcion: Misa dominical de ejemplo
+              activo: true
+      responses:
+        "201":
+          description: Horario creado.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /api/admin/horarios/1
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/HorarioPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    id: 1
+                    nombre: Santa Misa
+                  diaSemana: 7
+                  horaInicio: "10:00"
+                  horaFin: null
+                  descripcion: Misa dominical de ejemplo
+                  activo: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/horarios/exportar:
+    get:
+      operationId: exportarHorariosCsv
+      summary: Exportar listado de horarios a CSV
+      description: Exporta a CSV el listado filtrado de horarios de la sede.
+      tags:
+        - Horarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - horarios.exportar
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tipo
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: activo
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [tipo, diaSemana, -diaSemana, horaInicio, -horaInicio]
+            default: tipo
+      responses:
+        "200":
+          description: Archivo CSV descargable.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="horarios.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "422":
+          description: La exportación supera el límite de 10 000 filas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  codigo: DEMASIADOS_REGISTROS
+                  mensaje: La exportación supera el límite máximo permitido.
+                  detalles: []
+
+  /admin/horarios/{id}:
+    get:
+      operationId: obtenerDetalleHorarioPanel
+      summary: Obtener un horario por id
+      description: Devuelve los datos de un horario. Responde `403` si pertenece a otra sede.
+      tags:
+        - Horarios
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle del horario.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/HorarioPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    id: 1
+                    nombre: Santa Misa
+                  diaSemana: 7
+                  horaInicio: "10:00"
+                  horaFin: null
+                  descripcion: Misa dominical de ejemplo
+                  activo: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    patch:
+      operationId: editarHorarioPanel
+      summary: Editar un horario
+      description: Actualiza los campos enviados del horario. Exige `horarios.gestionar` y misma sede.
+      tags:
+        - Horarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - horarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarHorario"
+            example:
+              horaInicio: "10:30"
+              activo: true
+      responses:
+        "200":
+          description: Horario actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/HorarioPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    id: 1
+                    nombre: Santa Misa
+                  diaSemana: 7
+                  horaInicio: "10:30"
+                  horaFin: null
+                  descripcion: Misa dominical de ejemplo
+                  activo: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    delete:
+      operationId: eliminarHorarioPanel
+      summary: Eliminar un horario
+      description: Elimina un horario de la sede. Exige `horarios.gestionar`.
+      tags:
+        - Horarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - horarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Horario eliminado correctamente.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/servicios:
+    get:
+      operationId: listarServiciosPanel
+      summary: Listar servicios y sacramentos del panel
+      description: Devuelve los servicios y sacramentos de la sede del usuario con sus preguntas frecuentes.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: visible
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [orden, -orden, nombre, -nombre]
+            default: orden
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+      responses:
+        "200":
+          description: Lista paginada de servicios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ServicioPanel"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    sede:
+                      id: 1
+                      nombre: Parroquia Central (de ejemplo)
+                      slug: parroquia-central
+                    slug: bautismo
+                    nombre: Bautismo (de ejemplo)
+                    descripcionCorta: Requisitos de ejemplo.
+                    icono: droplet
+                    imagen: null
+                    contenido:
+                      datos: []
+                    detalle: null
+                    orden: 1
+                    visible: true
+                    preguntasFrecuentes: []
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+    post:
+      operationId: crearServicioPanel
+      summary: Crear un servicio o sacramento
+      description: Registra un servicio o sacramento en la sede. Exige `servicios.gestionar`.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - servicios.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearServicio"
+            example:
+              nombre: Bautismo (de ejemplo)
+              descripcionCorta: Requisitos y preparación de ejemplo.
+              icono: droplet
+              visible: true
+      responses:
+        "201":
+          description: Servicio creado.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /api/admin/servicios/1
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ServicioPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  slug: bautismo-de-ejemplo
+                  nombre: Bautismo (de ejemplo)
+                  descripcionCorta: Requisitos y preparación de ejemplo.
+                  icono: droplet
+                  imagen: null
+                  contenido:
+                    datos: []
+                  detalle: null
+                  orden: 1
+                  visible: true
+                  preguntasFrecuentes: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/servicios/exportar:
+    get:
+      operationId: exportarServiciosCsv
+      summary: Exportar listado de servicios a CSV
+      description: Exporta a CSV el listado filtrado de servicios y sacramentos de la sede.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - servicios.exportar
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: visible
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [orden, -orden, nombre, -nombre]
+            default: orden
+      responses:
+        "200":
+          description: Archivo CSV descargable.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="servicios.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "422":
+          description: La exportación supera el límite de 10 000 filas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  codigo: DEMASIADOS_REGISTROS
+                  mensaje: La exportación supera el límite máximo permitido.
+                  detalles: []
+
+  /admin/servicios/reordenar:
+    post:
+      operationId: reordenarServiciosPanel
+      summary: Reordenar servicios y sacramentos
+      description: Actualiza el campo `orden` según la lista de `ids` enviada. Exige `servicios.gestionar` y que pertenezcan a la misma sede.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - servicios.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoReordenarIds"
+            example:
+              ids: [2, 1]
+      responses:
+        "200":
+          description: Servicios reordenados.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ServicioPanel"
+              example:
+                datos: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/servicios/{id}:
+    get:
+      operationId: obtenerDetalleServicioPanel
+      summary: Obtener detalle de un servicio del panel
+      description: Devuelve el servicio con su contenido, detalle y preguntas frecuentes. Responde `403` si pertenece a otra sede.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle del servicio.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ServicioPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  slug: bautismo
+                  nombre: Bautismo (de ejemplo)
+                  descripcionCorta: Requisitos de ejemplo.
+                  icono: droplet
+                  imagen: null
+                  contenido:
+                    datos: []
+                  detalle: null
+                  orden: 1
+                  visible: true
+                  preguntasFrecuentes: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    patch:
+      operationId: editarServicioPanel
+      summary: Editar un servicio o sacramento
+      description: Actualiza los campos enviados del servicio. Exige `servicios.gestionar` y misma sede.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - servicios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarServicio"
+            example:
+              descripcionCorta: Descripción actualizada de ejemplo.
+      responses:
+        "200":
+          description: Servicio actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ServicioPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  slug: bautismo
+                  nombre: Bautismo (de ejemplo)
+                  descripcionCorta: Descripción actualizada de ejemplo.
+                  icono: droplet
+                  imagen: null
+                  contenido:
+                    datos: []
+                  detalle: null
+                  orden: 1
+                  visible: true
+                  preguntasFrecuentes: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+    delete:
+      operationId: eliminarServicioPanel
+      summary: Eliminar un servicio o sacramento
+      description: Elimina un servicio de la sede. Exige `servicios.gestionar`.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - servicios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Servicio eliminado correctamente.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/servicios/{id}/detalle:
+    patch:
+      operationId: editarDetalleServicioPanel
+      summary: Editar la página de detalle de un servicio
+      description: Actualiza la imagen principal y el JSONB `detalle` (contenido BlockNote, galería y video de YouTube). Exige `servicios.detalle` y misma sede.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - servicios.detalle
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarDetalleServicio"
+            example:
+              imagenId: null
+              detalle: null
+      responses:
+        "200":
+          description: Detalle del servicio actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ServicioPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  slug: bautismo
+                  nombre: Bautismo (de ejemplo)
+                  descripcionCorta: Requisitos de ejemplo.
+                  icono: droplet
+                  imagen: null
+                  contenido:
+                    datos: []
+                  detalle: null
+                  orden: 1
+                  visible: true
+                  preguntasFrecuentes: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/servicios/{id}/preguntas-frecuentes:
+    post:
+      operationId: crearPreguntaFrecuenteServicio
+      summary: Agregar una pregunta frecuente a un servicio
+      description: Crea una pregunta frecuente asociada al servicio. Exige `servicios.gestionar` y misma sede.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - servicios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearPreguntaFrecuente"
+            example:
+              pregunta: ¿Qué requisitos necesito? (de ejemplo)
+              respuesta: Documentos de ejemplo.
+              activa: true
+      responses:
+        "201":
+          description: Pregunta frecuente creada.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /api/admin/servicios/1/preguntas-frecuentes/1
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PreguntaFrecuentePanel"
+              example:
+                datos:
+                  id: 1
+                  pregunta: ¿Qué requisitos necesito? (de ejemplo)
+                  respuesta: Documentos de ejemplo.
+                  orden: 1
+                  activa: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/servicios/{id}/preguntas-frecuentes/reordenar:
+    post:
+      operationId: reordenarPreguntasFrecuentesServicio
+      summary: Reordenar preguntas frecuentes de un servicio
+      description: Actualiza el orden de las preguntas frecuentes del servicio. Exige `servicios.gestionar` y misma sede.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - servicios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoReordenarIds"
+            example:
+              ids: [2, 1]
+      responses:
+        "200":
+          description: Preguntas frecuentes reordenadas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PreguntaFrecuentePanel"
+              example:
+                datos: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/servicios/{id}/preguntas-frecuentes/{preguntaId}:
+    patch:
+      operationId: editarPreguntaFrecuenteServicio
+      summary: Editar una pregunta frecuente de un servicio
+      description: Actualiza una pregunta frecuente del servicio. Exige `servicios.gestionar` y misma sede.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - servicios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+        - name: preguntaId
+          in: path
+          required: true
+          description: Identificador de la pregunta frecuente.
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarPreguntaFrecuente"
+            example:
+              activa: false
+      responses:
+        "200":
+          description: Pregunta frecuente actualizada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PreguntaFrecuentePanel"
+              example:
+                datos:
+                  id: 1
+                  pregunta: ¿Qué requisitos necesito? (de ejemplo)
+                  respuesta: Documentos de ejemplo.
+                  orden: 1
+                  activa: false
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    delete:
+      operationId: eliminarPreguntaFrecuenteServicio
+      summary: Eliminar una pregunta frecuente de un servicio
+      description: Elimina una pregunta frecuente del servicio. Exige `servicios.gestionar` y misma sede.
+      tags:
+        - Servicios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - servicios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+        - name: preguntaId
+          in: path
+          required: true
+          description: Identificador de la pregunta frecuente.
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        "204":
+          description: Pregunta frecuente eliminada correctamente.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/grupos-pastorales:
+    get:
+      operationId: listarGruposPastoralesPanel
+      summary: Listar grupos pastorales del panel
+      description: Devuelve los grupos pastorales de la sede. El Coordinador de grupo solo recibe los grupos que tiene asignados.
+      tags:
+        - Grupos pastorales
+      security:
+        - cookieSesion: []
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: visible
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [orden, -orden, nombre, -nombre]
+            default: orden
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+      responses:
+        "200":
+          description: Lista paginada de grupos pastorales.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GrupoPastoralPanel"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    sede:
+                      id: 1
+                      nombre: Parroquia Central (de ejemplo)
+                      slug: parroquia-central
+                    slug: grupo-ejemplo
+                    nombre: Grupo pastoral de ejemplo
+                    descripcion: Descripción de ejemplo
+                    horarioReunion: Sábados · 10:00
+                    responsable: Responsable de ejemplo
+                    whatsapp: null
+                    correo: null
+                    icono: users
+                    imagen: null
+                    detalle: null
+                    orden: 1
+                    visible: true
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+    post:
+      operationId: crearGrupoPastoralPanel
+      summary: Crear un grupo pastoral
+      description: Crea un grupo pastoral en la sede. Exige `grupos.gestionar`.
+      tags:
+        - Grupos pastorales
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - grupos.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearGrupoPastoral"
+            example:
+              nombre: Grupo pastoral de ejemplo
+              horarioReunion: Sábados · 10:00
+              icono: users
+              visible: true
+      responses:
+        "201":
+          description: Grupo pastoral creado.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /api/admin/grupos-pastorales/1
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/GrupoPastoralPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  slug: grupo-pastoral-de-ejemplo
+                  nombre: Grupo pastoral de ejemplo
+                  descripcion: null
+                  horarioReunion: Sábados · 10:00
+                  responsable: null
+                  whatsapp: null
+                  correo: null
+                  icono: users
+                  imagen: null
+                  detalle: null
+                  orden: 1
+                  visible: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/grupos-pastorales/exportar:
+    get:
+      operationId: exportarGruposPastoralesCsv
+      summary: Exportar listado de grupos pastorales a CSV
+      description: Exporta a CSV el listado filtrado de grupos pastorales de la sede.
+      tags:
+        - Grupos pastorales
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - grupos.exportar
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: visible
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [orden, -orden, nombre, -nombre]
+            default: orden
+      responses:
+        "200":
+          description: Archivo CSV descargable.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="grupos-pastorales.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "422":
+          description: La exportación supera el límite de 10 000 filas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  codigo: DEMASIADOS_REGISTROS
+                  mensaje: La exportación supera el límite máximo permitido.
+                  detalles: []
+
+  /admin/grupos-pastorales/reordenar:
+    post:
+      operationId: reordenarGruposPastoralesPanel
+      summary: Reordenar grupos pastorales
+      description: Actualiza el orden de los grupos pastorales de la sede. Exige `grupos.gestionar`.
+      tags:
+        - Grupos pastorales
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - grupos.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoReordenarIds"
+            example:
+              ids: [2, 1]
+      responses:
+        "200":
+          description: Grupos pastorales reordenados.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GrupoPastoralPanel"
+              example:
+                datos: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/grupos-pastorales/{id}:
+    get:
+      operationId: obtenerDetalleGrupoPastoralPanel
+      summary: Obtener detalle de un grupo pastoral del panel
+      description: Devuelve el grupo pastoral con su `detalle`. Responde `403` si pertenece a otra sede o si el Coordinador no tiene asignado ese grupo.
+      tags:
+        - Grupos pastorales
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle del grupo pastoral.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/GrupoPastoralPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  slug: grupo-ejemplo
+                  nombre: Grupo pastoral de ejemplo
+                  descripcion: Descripción de ejemplo
+                  horarioReunion: Sábados · 10:00
+                  responsable: Responsable de ejemplo
+                  whatsapp: null
+                  correo: null
+                  icono: users
+                  imagen: null
+                  detalle: null
+                  orden: 1
+                  visible: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    patch:
+      operationId: editarGrupoPastoralPanel
+      summary: Editar un grupo pastoral
+      description: Actualiza los campos enviados de un grupo pastoral. Exige `grupos.gestionar` y misma sede.
+      tags:
+        - Grupos pastorales
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - grupos.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarGrupoPastoral"
+            example:
+              horarioReunion: Sábados · 11:00
+      responses:
+        "200":
+          description: Grupo pastoral actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/GrupoPastoralPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  slug: grupo-ejemplo
+                  nombre: Grupo pastoral de ejemplo
+                  descripcion: Descripción de ejemplo
+                  horarioReunion: Sábados · 11:00
+                  responsable: Responsable de ejemplo
+                  whatsapp: null
+                  correo: null
+                  icono: users
+                  imagen: null
+                  detalle: null
+                  orden: 1
+                  visible: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+    delete:
+      operationId: eliminarGrupoPastoralPanel
+      summary: Eliminar un grupo pastoral
+      description: Elimina un grupo pastoral de la sede. Exige `grupos.gestionar`.
+      tags:
+        - Grupos pastorales
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - grupos.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Grupo pastoral eliminado correctamente.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/grupos-pastorales/{id}/detalle:
+    patch:
+      operationId: editarDetalleGrupoPastoralPanel
+      summary: Editar la página de detalle de un grupo pastoral
+      description: Actualiza contacto, imagen y JSONB `detalle` del grupo. Exige `grupos.detalle`, misma sede y, si es Coordinador, que el grupo esté asignado al usuario (`403` si es ajeno).
+      tags:
+        - Grupos pastorales
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - grupos.detalle
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarDetalleGrupoPastoral"
+            example:
+              responsable: Responsable de ejemplo
+              detalle: null
+      responses:
+        "200":
+          description: Detalle del grupo pastoral actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/GrupoPastoralPanel"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  slug: grupo-ejemplo
+                  nombre: Grupo pastoral de ejemplo
+                  descripcion: Descripción de ejemplo
+                  horarioReunion: Sábados · 10:00
+                  responsable: Responsable de ejemplo
+                  whatsapp: null
+                  correo: null
+                  icono: users
+                  imagen: null
+                  detalle: null
+                  orden: 1
+                  visible: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
   # <<< panel-contenido <<<
 
   # >>> panel-administracion (dueño: D) >>>
@@ -4588,7 +8170,461 @@ paths:
   # <<< panel-administracion <<<
 
   # >>> panel-usuarios (dueño: C) >>>
-  # (vacío: lo completa C)
+  /admin/usuarios:
+    get:
+      operationId: listarUsuarios
+      summary: Listar usuarios del panel
+      description: |
+        Lista los usuarios del panel con paginación y filtros. El Párroco solo consulta los de su sede.
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+        - usuarios.exportar
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+        - $ref: "#/components/parameters/Buscar"
+        - name: rol
+          in: query
+          description: Códigos de rol separados por comas.
+          schema:
+            type: string
+            example: SECRETARIA,MARKETING
+        - name: sede
+          in: query
+          description: Slug de la sede.
+          schema:
+            type: string
+            example: parroquia-central
+        - name: activo
+          in: query
+          description: Filtrar por estado activo (`true` o `false`).
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: estadoAcceso
+          in: query
+          description: Filtrar por estado de activación.
+          schema:
+            type: string
+            enum: [ACTIVA, INVITACION_PENDIENTE, INVITACION_VENCIDA]
+        - name: orden
+          in: query
+          schema:
+            type: string
+            enum: [nombreCompleto, -nombreCompleto]
+            default: nombreCompleto
+      responses:
+        "200":
+          description: Listado paginado de usuarios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UsuarioAdmin"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 3
+                    nombreCompleto: Secretaria (de ejemplo)
+                    correo: secretaria@ejemplo.test
+                    telefono: "+59171234567"
+                    cargo: Secretaria parroquial (de ejemplo)
+                    rol:
+                      codigo: SECRETARIA
+                      nombre: Secretaría
+                    sede:
+                      id: 1
+                      nombre: Parroquia Central (de ejemplo)
+                      slug: parroquia-central
+                    gruposAsignados: []
+                    activo: true
+                    estadoAcceso: ACTIVA
+                    dosPasos:
+                      activa: false
+                      exigida: false
+                    fechaUltimoAcceso: "2026-12-04T09:00:00-04:00"
+                    fechaCreacion: "2026-10-26T10:12:37-04:00"
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    post:
+      operationId: crearUsuario
+      summary: Crear o invitar un usuario del panel
+      description: |
+        Crea una cuenta con contraseña inicial o enviando una invitación por correo electrónico.
+        Debe enviarse exactamente uno de `contrasena` o `enviarInvitacion: true`.
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearUsuario"
+            example:
+              nombreCompleto: María Elena Quispe (de ejemplo)
+              correo: secretaria.nueva@ejemplo.test
+              telefono: "+59171234567"
+              cargo: Secretaria parroquial (de ejemplo)
+              rol: SECRETARIA
+              sedeId: 1
+              enviarInvitacion: true
+              activo: true
+      responses:
+        "201":
+          description: Usuario creado correctamente.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /api/admin/usuarios/10
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioAdmin"
+              example:
+                datos:
+                  id: 10
+                  nombreCompleto: María Elena Quispe (de ejemplo)
+                  correo: secretaria.nueva@ejemplo.test
+                  telefono: "+59171234567"
+                  cargo: Secretaria parroquial (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  gruposAsignados: []
+                  activo: true
+                  estadoAcceso: INVITACION_PENDIENTE
+                  dosPasos:
+                    activa: false
+                    exigida: false
+                  fechaUltimoAcceso: null
+                  fechaCreacion: "2026-12-04T10:15:00-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /admin/usuarios/exportar:
+    get:
+      operationId: exportarUsuariosCsv
+      summary: Exportar listado de usuarios a CSV
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.exportar
+      parameters:
+        - $ref: "#/components/parameters/Buscar"
+        - name: rol
+          in: query
+          schema:
+            type: string
+        - name: sede
+          in: query
+          schema:
+            type: string
+        - name: activo
+          in: query
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: estadoAcceso
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVA, INVITACION_PENDIENTE, INVITACION_VENCIDA]
+        - name: orden
+          in: query
+          schema:
+            type: string
+            enum: [nombreCompleto, -nombreCompleto]
+      responses:
+        "200":
+          description: Archivo CSV con los usuarios filtrados.
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: "ID;Nombre completo;Correo;Cargo;Teléfono;Rol;Sede;Activo;Último acceso;Fecha de creación\n1;Administrador (de ejemplo);admin@ejemplo.test;Administrador;+59171234567;Administrador;Todas (Administrador);Sí;;2026-12-04 10:00:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/usuarios/configuracion:
+    get:
+      operationId: obtenerConfiguracionUsuarios
+      summary: Consultar configuración de correo para usuarios
+      description: Indica si el envío de correos está habilitado para ofrecer invitaciones y verificación en dos pasos.
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      responses:
+        "200":
+          description: Configuración disponible.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: object
+                    required: [correoHabilitado]
+                    properties:
+                      correoHabilitado:
+                        type: boolean
+              example:
+                datos:
+                  correoHabilitado: true
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/usuarios/{id}:
+    get:
+      operationId: obtenerUsuario
+      summary: Consultar detalle de un usuario
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle del usuario.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioAdmin"
+              example:
+                datos:
+                  id: 3
+                  nombreCompleto: Secretaria (de ejemplo)
+                  correo: secretaria@ejemplo.test
+                  telefono: "+59171234567"
+                  cargo: Secretaria parroquial (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  gruposAsignados: []
+                  activo: true
+                  estadoAcceso: ACTIVA
+                  dosPasos:
+                    activa: false
+                    exigida: false
+                  fechaUltimoAcceso: "2026-12-04T09:00:00-04:00"
+                  fechaCreacion: "2026-10-26T10:12:37-04:00"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    patch:
+      operationId: editarUsuario
+      summary: Editar datos, rol, sede o acceso de un usuario
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarUsuario"
+            example:
+              cargo: Secretaria general (de ejemplo)
+              dosPasosExigido: false
+      responses:
+        "200":
+          description: Usuario actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioAdmin"
+              example:
+                datos:
+                  id: 3
+                  nombreCompleto: Secretaria (de ejemplo)
+                  correo: secretaria@ejemplo.test
+                  telefono: "+59171234567"
+                  cargo: Secretaria general (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  gruposAsignados: []
+                  activo: true
+                  estadoAcceso: ACTIVA
+                  dosPasos:
+                    activa: false
+                    exigida: false
+                  fechaUltimoAcceso: "2026-12-04T09:00:00-04:00"
+                  fechaCreacion: "2026-10-26T10:12:37-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/usuarios/{id}/restablecer-contrasena:
+    post:
+      operationId: restablecerContrasenaUsuario
+      summary: Restablecer manualmente la contraseña de un usuario
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoRestablecerContrasenaUsuario"
+            example:
+              contrasenaNueva: ContrasenaNuevaDeEjemplo2026!
+      responses:
+        "204":
+          description: Contraseña restablecida y sesiones cerradas.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/usuarios/{id}/reenviar-invitacion:
+    post:
+      operationId: reenviarInvitacionUsuario
+      summary: Reenviar invitación por correo a una cuenta pendiente
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Invitación reenviada correctamente.
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /admin/usuarios/{id}/enviar-enlace-contrasena:
+    post:
+      operationId: enviarEnlaceContrasenaUsuario
+      summary: Enviar enlace de restablecimiento de contraseña a un usuario
+      tags:
+        - Usuarios
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - usuarios.gestionar
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Enlace de restablecimiento enviado correctamente.
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
   # <<< panel-usuarios <<<
 
   # >>> documentacion (dueño: A) >>>
@@ -5741,6 +9777,7 @@ components:
         - rol
         - sede
         - permisos
+        - dosPasos
         - fechaUltimoAcceso
         - sesionExpiraEn
       properties:
@@ -5769,6 +9806,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SedePadreResumida"
+        dosPasos:
+          type: object
+          required: [activa, exigida]
+          properties:
+            activa:
+              type: boolean
+            exigida:
+              type: boolean
         fechaUltimoAcceso:
           type: [string, "null"]
           format: date-time
@@ -5778,6 +9823,58 @@ components:
     # <<< sesion <<<
 
     # >>> sesion-recuperacion (dueño: B) >>>
+    AvisoVerificacionLogin:
+      type: object
+      additionalProperties: false
+      required:
+        - requiereCodigo
+        - correoParcial
+        - expiraEn
+      properties:
+        requiereCodigo:
+          type: boolean
+          const: true
+        correoParcial:
+          type: string
+        expiraEn:
+          type: string
+          format: date-time
+
+    CuerpoVerificarCodigo:
+      type: object
+      additionalProperties: false
+      required:
+        - codigo
+      properties:
+        codigo:
+          type: string
+          pattern: "^\\d{6}$"
+
+    AvisoActivarDosPasos:
+      type: object
+      additionalProperties: false
+      required:
+        - correoParcial
+        - expiraEn
+      properties:
+        correoParcial:
+          type: string
+        expiraEn:
+          type: string
+          format: date-time
+
+    CuerpoDesactivarDosPasos:
+      type: object
+      additionalProperties: false
+      required:
+        - contrasena
+      properties:
+        contrasena:
+          type: string
+          minLength: 1
+          maxLength: 200
+          writeOnly: true
+
     CuerpoRecuperarContrasena:
       type: object
       additionalProperties: false
@@ -5856,10 +9953,1150 @@ components:
         telefono:
           type: [string, "null"]
           maxLength: 20
+
+    CuerpoValidarTokenInvitacion:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    CuerpoActivarCuenta:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - contrasenaNueva
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+        contrasenaNueva:
+          type: string
+          minLength: 10
+          maxLength: 200
+          writeOnly: true
     # <<< sesion-cuenta <<<
 
     # >>> panel-contenido (dueño: A) >>>
-    # (vacío: lo completa A en la ola 2)
+    ItemCatalogoCodigo:
+      type: object
+      required: [id, codigo, nombre]
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        nombre:
+          type: string
+
+    ItemRedSocialCatalogo:
+      type: object
+      required: [id, nombre, icono]
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        icono:
+          type: string
+
+    ItemTipoBloqueCatalogo:
+      type: object
+      required: [id, codigo, nombre, esquemaValidacion]
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        nombre:
+          type: string
+        esquemaValidacion:
+          type: object
+          additionalProperties: true
+
+    CatalogosPanel:
+      type: object
+      required:
+        - roles
+        - tiposSede
+        - estadosPublicacion
+        - tiposPublicacion
+        - categorias
+        - categoriasEvento
+        - tiposHorario
+        - redesSociales
+        - tiposBloque
+      properties:
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemCatalogoCodigo"
+        tiposSede:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemCatalogoCodigo"
+        estadosPublicacion:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemCatalogoCodigo"
+        tiposPublicacion:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemCatalogoCodigo"
+        categorias:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoriaPublicacion"
+        categoriasEvento:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoriaEvento"
+        tiposHorario:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogoSimple"
+        redesSociales:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemRedSocialCatalogo"
+        tiposBloque:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemTipoBloqueCatalogo"
+
+    AutorResumido:
+      type: object
+      required: [id, nombreCompleto]
+      properties:
+        id:
+          type: integer
+        nombreCompleto:
+          type: string
+
+    ArchivoMultimediaPanel:
+      type: object
+      required:
+        - id
+        - url
+        - nombreOriginal
+        - tipoMime
+        - tamanoBytes
+        - ancho
+        - alto
+        - variantes
+        - textoAlternativo
+        - sede
+        - subidoPor
+        - fechaSubida
+        - enUso
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+        nombreOriginal:
+          type: string
+        tipoMime:
+          type: string
+        tamanoBytes:
+          type: integer
+        ancho:
+          type: [integer, "null"]
+        alto:
+          type: [integer, "null"]
+        variantes:
+          type: array
+          items:
+            $ref: "#/components/schemas/VarianteImagen"
+        textoAlternativo:
+          type: [string, "null"]
+        sede:
+          $ref: "#/components/schemas/SedePadreResumida"
+        subidoPor:
+          $ref: "#/components/schemas/AutorResumido"
+        fechaSubida:
+          type: string
+          format: date-time
+        enUso:
+          type: boolean
+
+    CuerpoSubirMultimedia:
+      type: object
+      required: [archivo]
+      properties:
+        archivo:
+          type: string
+          format: binary
+        textoAlternativo:
+          type: [string, "null"]
+          maxLength: 200
+        sedeId:
+          type: integer
+          minimum: 1
+
+    CuerpoEditarMultimedia:
+      type: object
+      required: [textoAlternativo]
+      additionalProperties: false
+      properties:
+        textoAlternativo:
+          type: [string, "null"]
+          maxLength: 200
+
+    ContenidoBlockNote:
+      type: object
+      required: [formato, version, bloques]
+      additionalProperties: false
+      properties:
+        formato:
+          type: string
+          const: blocknote
+        version:
+          type: integer
+          const: 1
+        bloques:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: true
+
+    RevisionPublicacionPanel:
+      type: object
+      required: [revisadoPor, fecha, observacion]
+      properties:
+        revisadoPor:
+          $ref: "#/components/schemas/AutorResumido"
+        fecha:
+          type: string
+          format: date-time
+        observacion:
+          type: [string, "null"]
+
+    PublicacionResumenPanel:
+      type: object
+      required:
+        - id
+        - sede
+        - tipo
+        - estado
+        - titulo
+        - slug
+        - resumen
+        - categoria
+        - imagenPortada
+        - urlExterna
+        - abrirEnlaceDirecto
+        - destacada
+        - fechaPublicacion
+        - fechaExpiracion
+        - autor
+        - revision
+        - fechaCreacion
+        - visibleEnPortal
+        - acciones
+      properties:
+        id:
+          type: integer
+        sede:
+          $ref: "#/components/schemas/SedePadreResumida"
+        tipo:
+          $ref: "#/components/schemas/Enumeracion"
+        estado:
+          $ref: "#/components/schemas/Enumeracion"
+        titulo:
+          type: string
+        slug:
+          type: string
+        resumen:
+          type: [string, "null"]
+        categoria:
+          oneOf:
+            - $ref: "#/components/schemas/CategoriaPublicacion"
+            - type: "null"
+        imagenPortada:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        urlExterna:
+          type: [string, "null"]
+        abrirEnlaceDirecto:
+          type: boolean
+        destacada:
+          type: boolean
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+        fechaExpiracion:
+          type: [string, "null"]
+          format: date-time
+        autor:
+          $ref: "#/components/schemas/AutorResumido"
+        revision:
+          oneOf:
+            - $ref: "#/components/schemas/RevisionPublicacionPanel"
+            - type: "null"
+        fechaCreacion:
+          type: string
+          format: date-time
+        visibleEnPortal:
+          type: boolean
+        acciones:
+          type: array
+          items:
+            type: string
+            enum:
+              - editar
+              - enviar_revision
+              - aprobar
+              - rechazar
+              - publicar
+              - archivar
+              - restaurar
+              - eliminar
+
+    PublicacionDetallePanel:
+      allOf:
+        - $ref: "#/components/schemas/PublicacionResumenPanel"
+        - type: object
+          required: [contenido, serviciosRelacionados, gruposRelacionados]
+          properties:
+            contenido:
+              $ref: "#/components/schemas/ContenidoBlockNote"
+            serviciosRelacionados:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedePadreResumida"
+            gruposRelacionados:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedePadreResumida"
+
+    CuerpoCrearPublicacion:
+      type: object
+      required: [tipo, titulo, contenido]
+      additionalProperties: false
+      properties:
+        tipo:
+          type: string
+          enum: [AVISO, NOTICIA, NOTA_DE_PRENSA]
+        sedeId:
+          type: integer
+          minimum: 1
+        titulo:
+          type: string
+          minLength: 3
+          maxLength: 200
+        slug:
+          type: [string, "null"]
+          maxLength: 200
+        resumen:
+          type: [string, "null"]
+          maxLength: 400
+        categoriaId:
+          type: [integer, "null"]
+          minimum: 1
+        imagenPortadaId:
+          type: [integer, "null"]
+          minimum: 1
+        contenido:
+          $ref: "#/components/schemas/ContenidoBlockNote"
+        urlExterna:
+          type: [string, "null"]
+          maxLength: 500
+        abrirEnlaceDirecto:
+          type: boolean
+          default: false
+        destacada:
+          type: boolean
+          default: false
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+        fechaExpiracion:
+          type: [string, "null"]
+          format: date-time
+        servicioIds:
+          type: array
+          maxItems: 10
+          items:
+            type: integer
+            minimum: 1
+        grupoIds:
+          type: array
+          maxItems: 10
+          items:
+            type: integer
+            minimum: 1
+
+    CuerpoEditarPublicacion:
+      type: object
+      additionalProperties: false
+      properties:
+        tipo:
+          not: {}
+          description: El tipo de publicación no se puede modificar.
+        titulo:
+          type: string
+          minLength: 3
+          maxLength: 200
+        slug:
+          type: [string, "null"]
+          maxLength: 200
+        resumen:
+          type: [string, "null"]
+          maxLength: 400
+        categoriaId:
+          type: [integer, "null"]
+          minimum: 1
+        imagenPortadaId:
+          type: [integer, "null"]
+          minimum: 1
+        contenido:
+          $ref: "#/components/schemas/ContenidoBlockNote"
+        urlExterna:
+          type: [string, "null"]
+          maxLength: 500
+        abrirEnlaceDirecto:
+          type: boolean
+        destacada:
+          type: boolean
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+        fechaExpiracion:
+          type: [string, "null"]
+          format: date-time
+        servicioIds:
+          type: array
+          maxItems: 10
+          items:
+            type: integer
+            minimum: 1
+        grupoIds:
+          type: array
+          maxItems: 10
+          items:
+            type: integer
+            minimum: 1
+
+    CuerpoAprobarPublicacion:
+      type: object
+      additionalProperties: false
+      properties:
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+
+    CuerpoPublicarPublicacion:
+      type: object
+      additionalProperties: false
+      properties:
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+        fechaExpiracion:
+          type: [string, "null"]
+          format: date-time
+
+    CuerpoRechazarPublicacion:
+      type: object
+      required: [observacion]
+      additionalProperties: false
+      properties:
+        observacion:
+          type: string
+          minLength: 5
+          maxLength: 500
+
+    ItemProgramaEvento:
+      type: object
+      required: [hora, actividad]
+      additionalProperties: false
+      properties:
+        hora:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+        actividad:
+          type: string
+          minLength: 1
+          maxLength: 120
+
+    ResponsableEvento:
+      type: object
+      required: [nombre]
+      additionalProperties: false
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 120
+        rol:
+          type: [string, "null"]
+          maxLength: 80
+        telefono:
+          type: [string, "null"]
+          maxLength: 30
+        correo:
+          type: [string, "null"]
+          format: email
+          maxLength: 120
+
+    EnlaceEvento:
+      type: object
+      required: [texto, url]
+      additionalProperties: false
+      properties:
+        texto:
+          type: string
+          minLength: 1
+          maxLength: 80
+        url:
+          type: string
+          maxLength: 500
+
+    DetalleEventoPanel:
+      type: object
+      additionalProperties: false
+      properties:
+        contenido:
+          oneOf:
+            - $ref: "#/components/schemas/ContenidoBlockNote"
+            - type: "null"
+        direccion:
+          type: [string, "null"]
+          maxLength: 200
+        enlaceMapa:
+          type: [string, "null"]
+          maxLength: 1000
+        programa:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/ItemProgramaEvento"
+        responsable:
+          oneOf:
+            - $ref: "#/components/schemas/ResponsableEvento"
+            - type: "null"
+        enlaces:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/EnlaceEvento"
+
+    EventoPanel:
+      type: object
+      required:
+        - id
+        - sede
+        - estado
+        - titulo
+        - descripcion
+        - lugar
+        - fechaInicio
+        - fechaFin
+        - todoElDia
+        - categoria
+        - imagen
+        - detalle
+        - idExternoM365
+        - creadoPor
+        - finalizado
+      properties:
+        id:
+          type: integer
+        sede:
+          $ref: "#/components/schemas/SedePadreResumida"
+        estado:
+          $ref: "#/components/schemas/Enumeracion"
+        titulo:
+          type: string
+        descripcion:
+          type: [string, "null"]
+        lugar:
+          type: [string, "null"]
+        fechaInicio:
+          type: string
+          format: date-time
+        fechaFin:
+          type: [string, "null"]
+          format: date-time
+        todoElDia:
+          type: boolean
+        categoria:
+          oneOf:
+            - $ref: "#/components/schemas/CategoriaEvento"
+            - type: "null"
+        imagen:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetalleEventoPanel"
+            - type: "null"
+        idExternoM365:
+          type: [string, "null"]
+        creadoPor:
+          $ref: "#/components/schemas/AutorResumido"
+        finalizado:
+          type: boolean
+
+    CuerpoCrearEvento:
+      type: object
+      required: [titulo, fechaInicio, categoriaEventoId]
+      additionalProperties: false
+      properties:
+        sedeId:
+          type: integer
+          minimum: 1
+        titulo:
+          type: string
+          minLength: 3
+          maxLength: 200
+        descripcion:
+          type: [string, "null"]
+          maxLength: 2000
+        lugar:
+          type: [string, "null"]
+          maxLength: 150
+        fechaInicio:
+          type: string
+          format: date-time
+        fechaFin:
+          type: [string, "null"]
+          format: date-time
+        todoElDia:
+          type: boolean
+          default: false
+        categoriaEventoId:
+          type: integer
+          minimum: 1
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        estado:
+          type: string
+          enum: [BORRADOR, PUBLICADO, ARCHIVADO]
+          default: PUBLICADO
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetalleEventoPanel"
+            - type: "null"
+
+    CuerpoEditarEvento:
+      type: object
+      additionalProperties: false
+      properties:
+        titulo:
+          type: string
+          minLength: 3
+          maxLength: 200
+        descripcion:
+          type: [string, "null"]
+          maxLength: 2000
+        lugar:
+          type: [string, "null"]
+          maxLength: 150
+        fechaInicio:
+          type: string
+          format: date-time
+        fechaFin:
+          type: [string, "null"]
+          format: date-time
+        todoElDia:
+          type: boolean
+        categoriaEventoId:
+          type: integer
+          minimum: 1
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        estado:
+          type: string
+          enum: [BORRADOR, PUBLICADO, ARCHIVADO]
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetalleEventoPanel"
+            - type: "null"
+
+    CuerpoDetalleEvento:
+      type: object
+      required: [detalle]
+      additionalProperties: false
+      properties:
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetalleEventoPanel"
+            - type: "null"
+
+    HorarioPanel:
+      type: object
+      required: [id, sede, tipo, diaSemana, horaInicio, horaFin, descripcion, activo]
+      properties:
+        id:
+          type: integer
+        sede:
+          $ref: "#/components/schemas/SedePadreResumida"
+        tipo:
+          $ref: "#/components/schemas/CatalogoSimple"
+        diaSemana:
+          type: integer
+          minimum: 1
+          maximum: 7
+        horaInicio:
+          type: string
+        horaFin:
+          type: [string, "null"]
+        descripcion:
+          type: [string, "null"]
+        activo:
+          type: boolean
+
+    CuerpoCrearHorario:
+      type: object
+      required: [tipoHorarioId, diaSemana, horaInicio]
+      additionalProperties: false
+      properties:
+        sedeId:
+          type: [integer, "null"]
+          minimum: 1
+        tipoHorarioId:
+          type: integer
+          minimum: 1
+        diaSemana:
+          type: integer
+          minimum: 1
+          maximum: 7
+        horaInicio:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+        horaFin:
+          type: [string, "null"]
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+        descripcion:
+          type: [string, "null"]
+          maxLength: 150
+        activo:
+          type: boolean
+          default: true
+
+    CuerpoEditarHorario:
+      type: object
+      additionalProperties: false
+      properties:
+        tipoHorarioId:
+          type: integer
+          minimum: 1
+        diaSemana:
+          type: integer
+          minimum: 1
+          maximum: 7
+        horaInicio:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+        horaFin:
+          type: [string, "null"]
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+        descripcion:
+          type: [string, "null"]
+          maxLength: 150
+        activo:
+          type: boolean
+
+    FilaContenidoServicio:
+      type: object
+      required: [etiqueta, valor]
+      additionalProperties: false
+      properties:
+        etiqueta:
+          type: string
+          minLength: 1
+          maxLength: 60
+        valor:
+          type: string
+          minLength: 1
+          maxLength: 300
+
+    ContenidoServicioPanel:
+      type: object
+      required: [datos]
+      additionalProperties: false
+      properties:
+        datos:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/FilaContenidoServicio"
+
+    DetallePastoralPanel:
+      type: object
+      additionalProperties: false
+      properties:
+        contenido:
+          oneOf:
+            - $ref: "#/components/schemas/ContenidoBlockNote"
+            - type: "null"
+        galeria:
+          type: array
+          maxItems: 24
+          items:
+            type: integer
+            minimum: 1
+        videoYoutubeId:
+          type: [string, "null"]
+
+    PreguntaFrecuentePanel:
+      type: object
+      required: [id, pregunta, respuesta, orden, activa]
+      properties:
+        id:
+          type: integer
+        pregunta:
+          type: string
+        respuesta:
+          type: string
+        orden:
+          type: integer
+        activa:
+          type: boolean
+
+    ServicioPanel:
+      type: object
+      required:
+        - id
+        - sede
+        - slug
+        - nombre
+        - descripcionCorta
+        - icono
+        - imagen
+        - contenido
+        - detalle
+        - orden
+        - visible
+        - preguntasFrecuentes
+      properties:
+        id:
+          type: integer
+        sede:
+          $ref: "#/components/schemas/SedePadreResumida"
+        slug:
+          type: string
+        nombre:
+          type: string
+        descripcionCorta:
+          type: string
+        icono:
+          type: [string, "null"]
+        imagen:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        contenido:
+          $ref: "#/components/schemas/ContenidoServicioPanel"
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetallePastoralPanel"
+            - type: "null"
+        orden:
+          type: integer
+        visible:
+          type: boolean
+        preguntasFrecuentes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PreguntaFrecuentePanel"
+
+    CuerpoCrearServicio:
+      type: object
+      required: [nombre, descripcionCorta]
+      additionalProperties: false
+      properties:
+        sedeId:
+          type: [integer, "null"]
+          minimum: 1
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: [string, "null"]
+          maxLength: 80
+        descripcionCorta:
+          type: string
+          minLength: 1
+          maxLength: 300
+        icono:
+          type: [string, "null"]
+          maxLength: 40
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        contenido:
+          $ref: "#/components/schemas/ContenidoServicioPanel"
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetallePastoralPanel"
+            - type: "null"
+        visible:
+          type: boolean
+          default: true
+
+    CuerpoEditarServicio:
+      type: object
+      additionalProperties: false
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: [string, "null"]
+          maxLength: 80
+        descripcionCorta:
+          type: string
+          minLength: 1
+          maxLength: 300
+        icono:
+          type: [string, "null"]
+          maxLength: 40
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        contenido:
+          $ref: "#/components/schemas/ContenidoServicioPanel"
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetallePastoralPanel"
+            - type: "null"
+        visible:
+          type: boolean
+
+    CuerpoEditarDetalleServicio:
+      type: object
+      additionalProperties: false
+      properties:
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetallePastoralPanel"
+            - type: "null"
+
+    CuerpoReordenarIds:
+      type: object
+      required: [ids]
+      additionalProperties: false
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+
+    CuerpoCrearPreguntaFrecuente:
+      type: object
+      required: [pregunta, respuesta]
+      additionalProperties: false
+      properties:
+        pregunta:
+          type: string
+          minLength: 1
+          maxLength: 300
+        respuesta:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        activa:
+          type: boolean
+          default: true
+
+    CuerpoEditarPreguntaFrecuente:
+      type: object
+      additionalProperties: false
+      properties:
+        pregunta:
+          type: string
+          minLength: 1
+          maxLength: 300
+        respuesta:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        activa:
+          type: boolean
+
+    GrupoPastoralPanel:
+      type: object
+      required:
+        - id
+        - sede
+        - slug
+        - nombre
+        - descripcion
+        - horarioReunion
+        - responsable
+        - whatsapp
+        - correo
+        - icono
+        - imagen
+        - detalle
+        - orden
+        - visible
+      properties:
+        id:
+          type: integer
+        sede:
+          $ref: "#/components/schemas/SedePadreResumida"
+        slug:
+          type: string
+        nombre:
+          type: string
+        descripcion:
+          type: [string, "null"]
+        horarioReunion:
+          type: [string, "null"]
+        responsable:
+          type: [string, "null"]
+        whatsapp:
+          type: [string, "null"]
+        correo:
+          type: [string, "null"]
+        icono:
+          type: [string, "null"]
+        imagen:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetallePastoralPanel"
+            - type: "null"
+        orden:
+          type: integer
+        visible:
+          type: boolean
+
+    CuerpoCrearGrupoPastoral:
+      type: object
+      required: [nombre]
+      additionalProperties: false
+      properties:
+        sedeId:
+          type: [integer, "null"]
+          minimum: 1
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: [string, "null"]
+          maxLength: 120
+        descripcion:
+          type: [string, "null"]
+          maxLength: 2000
+        horarioReunion:
+          type: [string, "null"]
+          maxLength: 100
+        responsable:
+          type: [string, "null"]
+          maxLength: 120
+        whatsapp:
+          type: [string, "null"]
+          maxLength: 30
+        correo:
+          type: [string, "null"]
+          format: email
+          maxLength: 120
+        icono:
+          type: [string, "null"]
+          maxLength: 40
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetallePastoralPanel"
+            - type: "null"
+        visible:
+          type: boolean
+          default: true
+
+    CuerpoEditarGrupoPastoral:
+      type: object
+      additionalProperties: false
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: [string, "null"]
+          maxLength: 120
+        descripcion:
+          type: [string, "null"]
+          maxLength: 2000
+        horarioReunion:
+          type: [string, "null"]
+          maxLength: 100
+        responsable:
+          type: [string, "null"]
+          maxLength: 120
+        whatsapp:
+          type: [string, "null"]
+          maxLength: 30
+        correo:
+          type: [string, "null"]
+          format: email
+          maxLength: 120
+        icono:
+          type: [string, "null"]
+          maxLength: 40
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetallePastoralPanel"
+            - type: "null"
+        visible:
+          type: boolean
+
+    CuerpoEditarDetalleGrupoPastoral:
+      type: object
+      additionalProperties: false
+      properties:
+        descripcion:
+          type: [string, "null"]
+          maxLength: 2000
+        horarioReunion:
+          type: [string, "null"]
+          maxLength: 100
+        responsable:
+          type: [string, "null"]
+          maxLength: 120
+        whatsapp:
+          type: [string, "null"]
+          maxLength: 30
+        correo:
+          type: [string, "null"]
+          format: email
+          maxLength: 120
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetallePastoralPanel"
+            - type: "null"
     # <<< panel-contenido <<<
 
     # >>> panel-administracion (dueño: D) >>>
@@ -6687,7 +11924,150 @@ components:
     # <<< panel-administracion <<<
 
     # >>> panel-usuarios (dueño: C) >>>
-    # (vacío: lo completa C)
+    UsuarioAdmin:
+      type: object
+      required:
+        - id
+        - nombreCompleto
+        - correo
+        - telefono
+        - cargo
+        - rol
+        - sede
+        - gruposAsignados
+        - activo
+        - estadoAcceso
+        - dosPasos
+        - fechaUltimoAcceso
+        - fechaCreacion
+      properties:
+        id:
+          type: integer
+        nombreCompleto:
+          type: string
+        correo:
+          type: string
+          format: email
+        telefono:
+          type: [string, "null"]
+        cargo:
+          type: [string, "null"]
+        rol:
+          $ref: "#/components/schemas/Enumeracion"
+        sede:
+          oneOf:
+            - $ref: "#/components/schemas/SedePadreResumida"
+            - type: "null"
+        gruposAsignados:
+          type: array
+          items:
+            $ref: "#/components/schemas/SedePadreResumida"
+        activo:
+          type: boolean
+        estadoAcceso:
+          type: string
+          enum: [ACTIVA, INVITACION_PENDIENTE, INVITACION_VENCIDA]
+        dosPasos:
+          type: object
+          required: [activa, exigida]
+          properties:
+            activa:
+              type: boolean
+            exigida:
+              type: boolean
+        fechaUltimoAcceso:
+          type: [string, "null"]
+          format: date-time
+        fechaCreacion:
+          type: string
+          format: date-time
+
+    CuerpoCrearUsuario:
+      type: object
+      additionalProperties: false
+      required:
+        - nombreCompleto
+        - correo
+        - rol
+      properties:
+        nombreCompleto:
+          type: string
+          minLength: 1
+          maxLength: 120
+        correo:
+          type: string
+          format: email
+          maxLength: 120
+        telefono:
+          type: [string, "null"]
+        cargo:
+          type: [string, "null"]
+          maxLength: 80
+        rol:
+          type: string
+          enum: [ADMINISTRADOR, PARROCO, SECRETARIA, MARKETING, COORDINADOR]
+        sedeId:
+          type: [integer, "null"]
+        contrasena:
+          type: string
+          minLength: 10
+          maxLength: 200
+          writeOnly: true
+        enviarInvitacion:
+          type: boolean
+          default: false
+        activo:
+          type: boolean
+          default: true
+        grupoIds:
+          type: array
+          items:
+            type: integer
+          maxItems: 50
+
+    CuerpoEditarUsuario:
+      type: object
+      additionalProperties: false
+      properties:
+        nombreCompleto:
+          type: string
+          minLength: 1
+          maxLength: 120
+        correo:
+          type: string
+          format: email
+          maxLength: 120
+        telefono:
+          type: [string, "null"]
+        cargo:
+          type: [string, "null"]
+          maxLength: 80
+        rol:
+          type: string
+          enum: [ADMINISTRADOR, PARROCO, SECRETARIA, MARKETING, COORDINADOR]
+        sedeId:
+          type: [integer, "null"]
+        activo:
+          type: boolean
+        dosPasosExigido:
+          type: boolean
+        grupoIds:
+          type: array
+          items:
+            type: integer
+          maxItems: 50
+
+    CuerpoRestablecerContrasenaUsuario:
+      type: object
+      additionalProperties: false
+      required:
+        - contrasenaNueva
+      properties:
+        contrasenaNueva:
+          type: string
+          minLength: 10
+          maxLength: 200
+          writeOnly: true
     # <<< panel-usuarios <<<
 
     # >>> documentacion (dueño: A) >>>

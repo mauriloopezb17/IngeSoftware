@@ -16,8 +16,16 @@ export async function detalle(req, res) {
   res.json({ datos });
 }
 
+export async function configuracion(_req, res) {
+  res.json({ datos: servicio.obtenerConfiguracion() });
+}
+
 export async function crear(req, res) {
-  const datos = await servicio.crearUsuario(req.validado.body, contextoDe(req));
+  const datos = await servicio.crearUsuario(
+    req.validado.body,
+    contextoDe(req),
+    req.usuario?.fila?.nombre_completo,
+  );
   res.status(201).location(`/api/admin/usuarios/${datos.id}`).json({ datos });
 }
 
@@ -37,5 +45,15 @@ export async function restablecerContrasena(req, res) {
     req.validado.body.contrasenaNueva,
     contextoDe(req),
   );
+  res.status(204).end();
+}
+
+export async function reenviarInvitacion(req, res) {
+  await servicio.reenviarInvitacion(req.validado.params.id, req.usuario?.fila?.nombre_completo);
+  res.status(204).end();
+}
+
+export async function enviarEnlaceContrasena(req, res) {
+  await servicio.enviarEnlaceContrasena(req.validado.params.id, req.log);
   res.status(204).end();
 }

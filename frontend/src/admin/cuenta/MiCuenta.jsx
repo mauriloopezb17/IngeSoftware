@@ -4,6 +4,7 @@ import { useSesion } from '../sesion/SesionContexto.js';
 import { EncabezadoPantalla } from '../ui/index.js';
 import SeccionContrasena from './SeccionContrasena.jsx';
 import SeccionDatosPersonales from './SeccionDatosPersonales.jsx';
+import SeccionDosPasos from './SeccionDosPasos.jsx';
 
 export default function MiCuenta() {
   const { usuario } = useSesion();
@@ -21,6 +22,7 @@ export default function MiCuenta() {
         <div className="mt-6 flex flex-col gap-6">
           <SeccionDatosPersonales key={usuario.id} />
           <SeccionContrasena />
+          <SeccionDosPasos />
         </div>
       )}
     </section>

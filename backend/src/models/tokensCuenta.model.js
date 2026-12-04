@@ -10,6 +10,15 @@ export async function anularActivos(usuarioId, proposito, db = { consultar }) {
   );
 }
 
+export async function anularTodosActivos(usuarioId, db = { consultar }) {
+  await db.consultar(
+    `UPDATE token_cuenta
+        SET usado_en = now()
+      WHERE usuario_id = $1 AND usado_en IS NULL`,
+    [usuarioId],
+  );
+}
+
 export async function borrarVencidosAntiguos(db = { consultar }) {
   await db.consultar(
     `DELETE FROM token_cuenta
@@ -32,12 +41,14 @@ export async function insertar(
 
 export async function buscarActivoPorHuella(huella, proposito, db = { consultar }) {
   const { rows } = await db.consultar(
-    `SELECT id, usuario_id, huella, expira_en
-       FROM token_cuenta
-      WHERE huella = $1
-        AND proposito = $2
-        AND usado_en IS NULL
-        AND expira_en > now()
+    `SELECT tc.id, tc.usuario_id, tc.huella, tc.expira_en
+       FROM token_cuenta tc
+       JOIN usuario u ON u.id = tc.usuario_id
+      WHERE tc.huella = $1
+        AND tc.proposito = $2
+        AND tc.usado_en IS NULL
+        AND tc.expira_en > now()
+        AND u.activo = true
       LIMIT 1`,
     [huella, proposito],
   );
@@ -88,4 +99,18 @@ export async function registrarIntentoFallidoCodigo(id, maxIntentos, db = { cons
       WHERE id = $1`,
     [id, maxIntentos],
   );
+}
+
+export async function existeCodigoActivo(usuarioId, proposito, db = { consultar }) {
+  const { rows } = await db.consultar(
+    `SELECT 1
+       FROM token_cuenta
+      WHERE usuario_id = $1
+        AND proposito = $2
+        AND usado_en IS NULL
+        AND expira_en > now()
+      LIMIT 1`,
+    [usuarioId, proposito],
+  );
+  return Boolean(rows[0]);
 }

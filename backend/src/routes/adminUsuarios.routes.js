@@ -39,6 +39,7 @@ router.get(
   filtrarPorSede,
   exportarRecurso('usuarios'),
 );
+router.get('/configuracion', gestionar, controlador.configuracion);
 router.get('/:id', gestionar, validar({ params: paramsUsuario }), controlador.detalle);
 router.post('/', gestionar, validar({ body: cuerpoCrearUsuario }), controlador.crear);
 router.patch(
@@ -52,6 +53,18 @@ router.post(
   gestionar,
   validar({ params: paramsUsuario, body: cuerpoRestablecerContrasena }),
   controlador.restablecerContrasena,
+);
+router.post(
+  '/:id/reenviar-invitacion',
+  gestionar,
+  validar({ params: paramsUsuario }),
+  controlador.reenviarInvitacion,
+);
+router.post(
+  '/:id/enviar-enlace-contrasena',
+  gestionar,
+  validar({ params: paramsUsuario }),
+  controlador.enviarEnlaceContrasena,
 );
 
 export default router;
