@@ -26,10 +26,12 @@ describe('MarkdownBasico', () => {
   });
 
   it('une las líneas con sangría al elemento de la lista y deja fuera el párrafo que sigue', () => {
-    const md = ['- Fechas con zona horaria', '  (`America/La_Paz`), en ISO 8601.', '- Segundo punto', 'Párrafo aparte.'].join(
-      '
-',
-    );
+    const md = [
+      '- Fechas con zona horaria',
+      '  (`America/La_Paz`), en ISO 8601.',
+      '- Segundo punto',
+      'Párrafo aparte.',
+    ].join('\n');
     render(<MarkdownBasico contenido={md} />);
 
     const elementos = screen.getAllByRole('listitem');
