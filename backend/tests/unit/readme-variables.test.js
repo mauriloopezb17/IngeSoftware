@@ -8,7 +8,9 @@ const RUTA_README = new URL('../../../README.md', import.meta.url);
 
 function extraerVariablesEntorno() {
   const codigo = readFileSync(RUTA_ENTORNO, 'utf8');
-  const bloque = codigo.match(/const esquemaEntorno = z\s*\.object\(\{([\s\S]*?)\r?\n  \}\)\r?\n  \.superRefine/);
+  const bloque = codigo.match(
+    /const esquemaEntorno = z\s*\.object\(\{([\s\S]*?)\r?\n {2}\}\)\r?\n {2}\.superRefine/,
+  );
   expect(bloque, 'No se encontró esquemaEntorno en src/config/entorno.js').not.toBeNull();
 
   return [...bloque[1].matchAll(/^\s{4}([A-Z0-9_]+):/gm)].map((m) => m[1]).sort();
