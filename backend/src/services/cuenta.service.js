@@ -76,9 +76,7 @@ export async function activarCuenta({ token, contrasenaNueva }, contexto) {
 
     const hashActual = usuario.hash_contrasena;
     await usuarios.actualizarContrasena(id, hashNuevo, db);
-    for (const proposito of Object.values(PROPOSITOS_TOKEN)) {
-      await tokensCuentaModel.anularActivos(id, proposito, db);
-    }
+    await tokensCuentaModel.anularTodosActivos(id, db);
 
     await registrarCambio(
       db,

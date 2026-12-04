@@ -2,7 +2,7 @@
 # Contrato OpenAPI 3.1 de la API Parroquial
 # Fuente única de verdad de los endpoints (/api/...).
 #
-# CONVENCIONES DE ESTE DOCUMENTO (OLA-1 §2.2):
+# CONVENCIONES DE ESTE DOCUMENTO:
 # - Versión OpenAPI: 3.1.0. `servers: [{ url: /api }]`: las rutas van SIN `/api`
 #   (ej. `/admin/usuarios/{id}`), con parámetros de ruta entre `{llaves}`.
 # - Agrupación: cada tag pertenece a un solo grupo en `x-tagGroups` y cada
@@ -25,11 +25,15 @@
 #   datos ficticios marcados como "(de ejemplo)".
 # - Códigos de respuesta como texto (`"200"`, `"201"`, `"400"`...).
 #
-# REGLA DE BLOQUES (OLA-1 §2.4):
+# COBERTURA (backend/tests/contrato/swagger-cobertura.test.js):
+# - Toda ruta de Express está documentada aquí y aquí no hay rutas que Express
+#   no tenga. No hay excepciones: una ruta nueva se documenta en el mismo commit.
+#
+# REGLA DE BLOQUES:
 # - En `paths` y `components.schemas` cada bloque está delimitado por
-#   `# >>> nombre (dueño) >>>` y `# <<< nombre <<<`.
-# - Edita ÚNICAMENTE dentro del bloque asignado a tu ola/rama. No reordenes ni
-#   reformatees bloques ajenos.
+#   `# >>> nombre (dueño) >>>` y `# <<< nombre <<<`, uno por área del sistema.
+# - Documenta cada ruta dentro del bloque de su área. No reordenes ni
+#   reformatees los demás bloques.
 # ==============================================================================
 
 openapi: 3.1.0
@@ -2807,7 +2811,7 @@ paths:
                     revision: null
                     fechaCreacion: "2026-11-12T09:00:00-04:00"
                     visibleEnPortal: false
-                    acciones: [editar, enviar_revision, eliminar]
+                    acciones: [EDITAR, ELIMINAR, ENVIAR_REVISION]
                 paginacion:
                   pagina: 1
                   porPagina: 10
@@ -2900,7 +2904,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [editar, enviar_revision, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ENVIAR_REVISION]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3048,7 +3052,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [editar, enviar_revision, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ENVIAR_REVISION]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3125,7 +3129,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [editar, enviar_revision, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ENVIAR_REVISION]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3300,7 +3304,7 @@ paths:
                     observacion: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: true
-                  acciones: [editar, archivar, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ARCHIVAR]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3382,7 +3386,7 @@ paths:
                     observacion: Por favor completa la fecha del encuentro (de ejemplo).
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [editar, enviar_revision, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ENVIAR_REVISION]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3460,7 +3464,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: true
-                  acciones: [editar, archivar, eliminar]
+                  acciones: [EDITAR, ELIMINAR, ARCHIVAR]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3529,7 +3533,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [restaurar, eliminar]
+                  acciones: [ELIMINAR, RESTAURAR]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -3598,7 +3602,7 @@ paths:
                   revision: null
                   fechaCreacion: "2026-11-12T09:00:00-04:00"
                   visibleEnPortal: false
-                  acciones: [editar, publicar, eliminar]
+                  acciones: [EDITAR, ELIMINAR, PUBLICAR]
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -6015,20 +6019,30 @@ paths:
                 required: [datos]
                 properties:
                   datos:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/NodoSedeAdmin"
+                    $ref: "#/components/schemas/ArbolSedesAdmin"
               example:
                 datos:
-                  - id: 1
-                    nombre: Parroquia de ejemplo
-                    slug: parroquia-ejemplo
-                    tipo:
-                      codigo: PARROQUIA
-                      nombre: Parroquia
-                    orden: 0
-                    activo: true
-                    hijos: []
+                  parroquias:
+                    - id: 1
+                      nombre: Parroquia de ejemplo
+                      slug: parroquia-ejemplo
+                      tipo:
+                        codigo: PARROQUIA
+                        nombre: Parroquia
+                      sedePadre: null
+                      orden: 0
+                      direccion: Calle de ejemplo 123
+                      telefono: null
+                      whatsapp: null
+                      correo: null
+                      ubicacion: null
+                      imagenPortada: null
+                      redesSociales: []
+                      configuracion: {}
+                      activo: true
+                      capillas: []
+                      comunidades: []
+                  comunidadesPasionistas: []
         "401":
           $ref: "#/components/responses/NoAutenticado"
 
@@ -10252,14 +10266,14 @@ components:
           items:
             type: string
             enum:
-              - editar
-              - enviar_revision
-              - aprobar
-              - rechazar
-              - publicar
-              - archivar
-              - restaurar
-              - eliminar
+              - EDITAR
+              - ELIMINAR
+              - ENVIAR_REVISION
+              - APROBAR
+              - RECHAZAR
+              - PUBLICAR
+              - ARCHIVAR
+              - RESTAURAR
 
     PublicacionDetallePanel:
       allOf:
@@ -11268,26 +11282,44 @@ components:
         activo:
           type: boolean
 
-    NodoSedeAdmin:
+    NodoCapillaArbolAdmin:
+      allOf:
+        - $ref: "#/components/schemas/SedeAdmin"
+        - type: object
+          required: [comunidades]
+          properties:
+            comunidades:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedeAdmin"
+
+    NodoParroquiaArbolAdmin:
+      allOf:
+        - $ref: "#/components/schemas/SedeAdmin"
+        - type: object
+          required: [capillas, comunidades]
+          properties:
+            capillas:
+              type: array
+              items:
+                $ref: "#/components/schemas/NodoCapillaArbolAdmin"
+            comunidades:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedeAdmin"
+
+    ArbolSedesAdmin:
       type: object
-      required: [id, nombre, slug, tipo, orden, activo, hijos]
+      required: [parroquias, comunidadesPasionistas]
       properties:
-        id:
-          type: integer
-        nombre:
-          type: string
-        slug:
-          type: string
-        tipo:
-          $ref: "#/components/schemas/Enumeracion"
-        orden:
-          type: integer
-        activo:
-          type: boolean
-        hijos:
+        parroquias:
           type: array
           items:
-            $ref: "#/components/schemas/NodoSedeAdmin"
+            $ref: "#/components/schemas/NodoParroquiaArbolAdmin"
+        comunidadesPasionistas:
+          type: array
+          items:
+            $ref: "#/components/schemas/SedeAdmin"
 
     RedSocialSedeEntrada:
       type: object
@@ -11776,7 +11808,7 @@ components:
           type: string
           format: date-time
         fechaActualizacion:
-          type: string
+          type: [string, "null"]
           format: date-time
 
     PaginaDetalleAdmin:

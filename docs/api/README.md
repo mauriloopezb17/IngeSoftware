@@ -13,12 +13,11 @@ Contrato entre el backend (`backend/`), el portal público (`frontend/`) y el pa
 
 ## Cómo agregar o modificar una ruta
 
-1. **Edita únicamente dentro de tu bloque** en [swagger.yaml](swagger.yaml) (tanto en `paths` como en `components.schemas`), respetando los comentarios `# >>> nombre (dueño) >>>` … `# <<< nombre <<<` y las convenciones del encabezado del archivo.
+1. **Documenta la ruta dentro del bloque de su área** en [swagger.yaml](swagger.yaml) (tanto en `paths` como en `components.schemas`), respetando los comentarios `# >>> nombre (dueño) >>>` … `# <<< nombre <<<` y las convenciones del encabezado del archivo.
 2. **Completa la operación**: `operationId` único en camelCase y español, `summary` (≤ 80 caracteres), un único `tag` incluido en `x-tagGroups`, `security` explícito (`[]` o `[{ cookieSesion: [] }]`), `x-permisos` cuando corresponda y ejemplos válidos con datos marcados "(de ejemplo)".
-3. **Retira la ruta de pendientes** (si estaba en `backend/tests/contrato/pendientes/`): la prueba de cobertura falla si una ruta ya documentada sigue en pendientes o si una ruta de Express no está documentada.
-4. **Verifica en el CI local** ejecutando `npm test` en `backend/`:
+3. **Verifica en el CI local** ejecutando `npm test` en `backend/`:
    - `swagger-validez.test.js` valida el documento contra el esquema oficial de OpenAPI 3.1, `$ref` internos y todos los `example`.
-   - `swagger-cobertura.test.js` compara todas las rutas registradas en Express contra `swagger.yaml` y las listas de pendientes.
+   - `swagger-cobertura.test.js` compara todas las rutas registradas en Express contra `swagger.yaml`, sin excepciones: falla si una ruta de Express no está documentada o si el Swagger documenta una que no existe.
    - `swagger-zod.test.js` verifica que los permisos (`x-permisos`), parámetros (`params`, `query`) y cuerpos JSON coincidan con `autorizar.js` y Zod.
 
 ## Índice
