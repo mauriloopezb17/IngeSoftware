@@ -9,6 +9,7 @@ import {
   cerrarSesionApi,
   iniciarSesionApi,
   obtenerUsuarioActual,
+  verificarCodigoLoginApi,
 } from './api.js';
 import { SesionContexto } from './SesionContexto.js';
 import { useSesionExpirada } from './useSesionExpirada.js';
@@ -38,7 +39,17 @@ export function SesionProvider({ children }) {
   const { mutateAsync: iniciarSesion } = useMutation({
     mutationKey: CLAVE_INICIAR_SESION,
     mutationFn: iniciarSesionApi,
-    // Se espera a que /auth/yo se recargue: al resolverse el login el usuario ya está disponible.
+    // Con `requiereCodigo` (202) no se invalida ni se limpia la sesión vencida hasta verificar.
+    onSuccess: async (datos) => {
+      if (datos?.requiereCodigo) return;
+      queryClient.setQueryData(CLAVE_SESION_VENCIDA, false);
+      await queryClient.invalidateQueries({ queryKey: CLAVE_SESION, exact: true });
+    },
+  });
+
+  const { mutateAsync: verificarCodigoLogin } = useMutation({
+    mutationKey: [...CLAVE_INICIAR_SESION, 'verificar'],
+    mutationFn: verificarCodigoLoginApi,
     onSuccess: async () => {
       queryClient.setQueryData(CLAVE_SESION_VENCIDA, false);
       await queryClient.invalidateQueries({ queryKey: CLAVE_SESION, exact: true });
@@ -82,10 +93,20 @@ export function SesionProvider({ children }) {
       error: consulta.error,
       sesionVencida: Boolean(sesionVencida),
       iniciarSesion,
+      verificarCodigoLogin,
       renovarSesion,
       cerrarSesion,
     }),
-    [consulta.data, consulta.isPending, consulta.error, sesionVencida, iniciarSesion, renovarSesion, cerrarSesion],
+    [
+      consulta.data,
+      consulta.isPending,
+      consulta.error,
+      sesionVencida,
+      iniciarSesion,
+      verificarCodigoLogin,
+      renovarSesion,
+      cerrarSesion,
+    ],
   );
 
   return <SesionContexto.Provider value={valor}>{children}</SesionContexto.Provider>;

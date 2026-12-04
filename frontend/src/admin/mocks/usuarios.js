@@ -189,6 +189,7 @@ export function crearSesion(usuario, ahora = new Date()) {
   const expira = new Date(ahora.getTime() + 8 * 60 * 60 * 1000); // JWT_EXPIRA_EN por defecto: 8h
   return {
     ...usuario,
+    dosPasos: usuario.dosPasos ?? { activa: false, exigida: false },
     fechaUltimoAcceso: fechaBolivia(ahora),
     sesionExpiraEn: fechaBolivia(expira),
   };
