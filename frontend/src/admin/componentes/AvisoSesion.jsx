@@ -214,7 +214,6 @@ export default function AvisoSesion() {
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
-              maxLength={6}
               value={codigo}
               onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
               aria-invalid={error ? 'true' : undefined}
