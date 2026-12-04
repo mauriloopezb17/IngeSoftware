@@ -1921,7 +1921,1639 @@ paths:
   # <<< panel-contenido <<<
 
   # >>> panel-administracion (dueño: D) >>>
-  # (vacío: lo completa D en la ola 2)
+  /admin/videos:
+    get:
+      operationId: listarVideosAdmin
+      summary: Listar videos de YouTube del panel
+      description: Lista los videos de la sede del usuario (o de todas si es Administrador).
+      tags: [Videos]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+        - $ref: "#/components/parameters/Buscar"
+        - name: sede
+          in: query
+          required: false
+          description: Filtrar por slug de sede (solo Administrador).
+          schema:
+            type: string
+        - name: destacado
+          in: query
+          required: false
+          description: Filtrar por videos destacados.
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [orden, -orden, fechaPublicacion, -fechaPublicacion, titulo, -titulo]
+            default: orden
+      responses:
+        "200":
+          description: Listado paginado de videos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/VideoAdmin"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    sede:
+                      id: 1
+                      nombre: Parroquia Señor de la Exaltación
+                      slug: senor-de-la-exaltacion
+                    titulo: Mensaje de ejemplo
+                    descripcion: Descripción de ejemplo.
+                    youtubeVideoId: dQw4w9WgXcQ
+                    urlYoutube: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+                    urlEmbed: https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ
+                    urlMiniatura: https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg
+                    duracionSegundos: 185
+                    destacado: true
+                    orden: 1
+                    fechaPublicacion: "2026-11-10"
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    post:
+      operationId: crearVideoAdmin
+      summary: Registrar un video de YouTube
+      description: Crea un video en la sede indicada (o en la del usuario).
+      tags: [Videos]
+      security:
+        - cookieSesion: []
+      x-permisos: [videos.gestionar]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearVideo"
+            example:
+              youtube: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+              titulo: Mensaje semanal (de ejemplo)
+              descripcion: Reflexión de ejemplo.
+              duracionSegundos: 180
+              destacado: false
+      responses:
+        "201":
+          description: Video registrado.
+          headers:
+            Location:
+              description: Ruta del video creado.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/VideoAdmin"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  titulo: Mensaje semanal (de ejemplo)
+                  descripcion: Reflexión de ejemplo.
+                  youtubeVideoId: dQw4w9WgXcQ
+                  urlYoutube: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+                  urlEmbed: https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ
+                  urlMiniatura: https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg
+                  duracionSegundos: 180
+                  destacado: false
+                  orden: 1
+                  fechaPublicacion: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/videos/exportar:
+    get:
+      operationId: exportarVideosAdmin
+      summary: Exportar videos a CSV
+      description: Exporta los videos filtrados en formato CSV UTF-8 con BOM.
+      tags: [Videos]
+      security:
+        - cookieSesion: []
+      x-permisos: [videos.exportar]
+      parameters:
+        - $ref: "#/components/parameters/Buscar"
+        - name: sede
+          in: query
+          required: false
+          description: Filtrar por slug de sede (solo Administrador).
+          schema:
+            type: string
+        - name: destacado
+          in: query
+          required: false
+          description: Filtrar por videos destacados.
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [orden, -orden, fechaPublicacion, -fechaPublicacion, titulo, -titulo]
+            default: orden
+      responses:
+        "200":
+          description: Archivo CSV con el listado de videos.
+          headers:
+            Content-Disposition:
+              description: Nombre sugerido para la descarga.
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: "ID,Título,YouTube ID,Destacado\n1,\"Mensaje de ejemplo\",dQw4w9WgXcQ,Sí"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/videos/reordenar:
+    post:
+      operationId: reordenarVideosAdmin
+      summary: Reordenar los videos de la sede
+      description: Actualiza el orden de visualización de los videos según la lista de ids.
+      tags: [Videos]
+      security:
+        - cookieSesion: []
+      x-permisos: [videos.gestionar]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoReordenarVideos"
+            example:
+              ids: [3, 1, 2]
+      responses:
+        "200":
+          description: Lista de videos con el nuevo orden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/VideoAdmin"
+              example:
+                datos: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/videos/{id}:
+    get:
+      operationId: obtenerVideoAdmin
+      summary: Obtener detalle de un video
+      description: Devuelve los datos de un video de la sede del usuario.
+      tags: [Videos]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle del video.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/VideoAdmin"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  titulo: Mensaje de ejemplo
+                  descripcion: null
+                  youtubeVideoId: dQw4w9WgXcQ
+                  urlYoutube: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+                  urlEmbed: https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ
+                  urlMiniatura: https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg
+                  duracionSegundos: null
+                  destacado: false
+                  orden: 1
+                  fechaPublicacion: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    patch:
+      operationId: actualizarVideoAdmin
+      summary: Actualizar un video de YouTube
+      description: Modifica parcialmente los datos de un video existente.
+      tags: [Videos]
+      security:
+        - cookieSesion: []
+      x-permisos: [videos.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarVideo"
+            example:
+              titulo: Título actualizado (de ejemplo)
+              destacado: true
+      responses:
+        "200":
+          description: Video actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/VideoAdmin"
+              example:
+                datos:
+                  id: 1
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  titulo: Título actualizado (de ejemplo)
+                  descripcion: null
+                  youtubeVideoId: dQw4w9WgXcQ
+                  urlYoutube: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+                  urlEmbed: https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ
+                  urlMiniatura: https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg
+                  duracionSegundos: null
+                  destacado: true
+                  orden: 1
+                  fechaPublicacion: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    delete:
+      operationId: eliminarVideoAdmin
+      summary: Eliminar un video de YouTube
+      description: Elimina permanentemente un video de la sede.
+      tags: [Videos]
+      security:
+        - cookieSesion: []
+      x-permisos: [videos.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Video eliminado.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/sedes:
+    get:
+      operationId: listarSedesAdmin
+      summary: Listar sedes del panel
+      description: Lista las sedes visibles para el usuario (todas para Administrador; solo la propia para otros roles).
+      tags: ["Sedes (panel)"]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+        - $ref: "#/components/parameters/Buscar"
+        - name: tipo
+          in: query
+          required: false
+          description: Códigos de tipo de sede separados por comas.
+          schema:
+            type: string
+        - name: activo
+          in: query
+          required: false
+          description: Filtrar por sedes activas o inactivas.
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [id, -id, nombre, -nombre, orden, -orden]
+            default: id
+      responses:
+        "200":
+          description: Listado paginado de sedes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SedeAdmin"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    nombre: Parroquia de ejemplo
+                    slug: parroquia-ejemplo
+                    tipo:
+                      codigo: PARROQUIA
+                      nombre: Parroquia
+                    sedePadre: null
+                    orden: 0
+                    direccion: Av. Principal 100 (de ejemplo)
+                    telefono: "2200000"
+                    whatsapp: null
+                    correo: contacto@parroquia.test
+                    ubicacion: null
+                    imagenPortada: null
+                    redesSociales: []
+                    configuracion: {}
+                    activo: true
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+    post:
+      operationId: crearSedeAdmin
+      summary: Crear una nueva sede
+      description: Registra una parroquia, capilla o comunidad. Solo para el Administrador.
+      tags: ["Sedes (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [sedes.gestionar]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearSede"
+            example:
+              nombre: Capilla de ejemplo
+              tipo: CAPILLA
+              sedePadreId: 1
+              orden: 1
+              direccion: Calle Secundaria 50 (de ejemplo)
+              activo: true
+      responses:
+        "201":
+          description: Sede creada.
+          headers:
+            Location:
+              description: Ruta de la sede creada.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/SedeAdmin"
+              example:
+                datos:
+                  id: 2
+                  nombre: Capilla de ejemplo
+                  slug: capilla-ejemplo
+                  tipo:
+                    codigo: CAPILLA
+                    nombre: Capilla
+                  sedePadre:
+                    id: 1
+                    nombre: Parroquia de ejemplo
+                    slug: parroquia-ejemplo
+                  orden: 1
+                  direccion: Calle Secundaria 50 (de ejemplo)
+                  telefono: null
+                  whatsapp: null
+                  correo: null
+                  ubicacion: null
+                  imagenPortada: null
+                  redesSociales: []
+                  configuracion: {}
+                  activo: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/sedes/arbol:
+    get:
+      operationId: obtenerArbolSedesAdmin
+      summary: Obtener jerarquía de sedes en árbol
+      description: Devuelve el árbol jerárquico de sedes para el selector del panel.
+      tags: ["Sedes (panel)"]
+      security:
+        - cookieSesion: []
+      responses:
+        "200":
+          description: Árbol jerárquico de sedes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/NodoSedeAdmin"
+              example:
+                datos:
+                  - id: 1
+                    nombre: Parroquia de ejemplo
+                    slug: parroquia-ejemplo
+                    tipo:
+                      codigo: PARROQUIA
+                      nombre: Parroquia
+                    orden: 0
+                    activo: true
+                    hijos: []
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+
+  /admin/sedes/exportar:
+    get:
+      operationId: exportarSedesAdmin
+      summary: Exportar sedes a CSV
+      description: Exporta las sedes filtradas en formato CSV UTF-8 con BOM.
+      tags: ["Sedes (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [sedes.exportar]
+      parameters:
+        - $ref: "#/components/parameters/Buscar"
+        - name: tipo
+          in: query
+          required: false
+          description: Códigos de tipo de sede separados por comas.
+          schema:
+            type: string
+        - name: activo
+          in: query
+          required: false
+          description: Filtrar por sedes activas o inactivas.
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [id, -id, nombre, -nombre, orden, -orden]
+            default: id
+      responses:
+        "200":
+          description: Archivo CSV con el listado de sedes.
+          headers:
+            Content-Disposition:
+              description: Nombre sugerido para la descarga.
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: "ID,Nombre,Slug,Tipo,Activo\n1,\"Parroquia de ejemplo\",parroquia-ejemplo,Parroquia,Sí"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/sedes/{id}:
+    get:
+      operationId: obtenerSedeAdmin
+      summary: Obtener detalle de una sede
+      description: Devuelve los datos completos de la sede indicada si pertenece al alcance del usuario.
+      tags: ["Sedes (panel)"]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle de la sede.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/SedeAdmin"
+              example:
+                datos:
+                  id: 1
+                  nombre: Parroquia de ejemplo
+                  slug: parroquia-ejemplo
+                  tipo:
+                    codigo: PARROQUIA
+                    nombre: Parroquia
+                  sedePadre: null
+                  orden: 0
+                  direccion: Av. Principal 100 (de ejemplo)
+                  telefono: null
+                  whatsapp: null
+                  correo: null
+                  ubicacion: null
+                  imagenPortada: null
+                  redesSociales: []
+                  configuracion: {}
+                  activo: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    patch:
+      operationId: actualizarSedeAdmin
+      summary: Actualizar datos de una sede
+      description: Modifica los datos de una sede. Requiere `sede.editar` (propia) o `sedes.gestionar`; cambiar `slug`, `tipo`, `sedePadreId` o `activo` exige `sedes.gestionar` (solo Administrador).
+      tags: ["Sedes (panel)"]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarSede"
+            example:
+              direccion: Av. Nueva 200 (de ejemplo)
+              telefono: "2211111"
+      responses:
+        "200":
+          description: Sede actualizada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/SedeAdmin"
+              example:
+                datos:
+                  id: 1
+                  nombre: Parroquia de ejemplo
+                  slug: parroquia-ejemplo
+                  tipo:
+                    codigo: PARROQUIA
+                    nombre: Parroquia
+                  sedePadre: null
+                  orden: 0
+                  direccion: Av. Nueva 200 (de ejemplo)
+                  telefono: "2211111"
+                  whatsapp: null
+                  correo: null
+                  ubicacion: null
+                  imagenPortada: null
+                  redesSociales: []
+                  configuracion: {}
+                  activo: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/sedes/{id}/mover:
+    post:
+      operationId: moverSedeAdmin
+      summary: Mover una sede dentro de la jerarquía
+      description: Cambia la sede padre y el orden de una sede. Solo para el Administrador.
+      tags: ["Sedes (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [sedes.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoMoverSede"
+            example:
+              sedePadreId: 1
+              orden: 2
+      responses:
+        "200":
+          description: Sede reubicada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/SedeAdmin"
+              example:
+                datos:
+                  id: 2
+                  nombre: Capilla de ejemplo
+                  slug: capilla-ejemplo
+                  tipo:
+                    codigo: CAPILLA
+                    nombre: Capilla
+                  sedePadre:
+                    id: 1
+                    nombre: Parroquia de ejemplo
+                    slug: parroquia-ejemplo
+                  orden: 2
+                  direccion: null
+                  telefono: null
+                  whatsapp: null
+                  correo: null
+                  ubicacion: null
+                  imagenPortada: null
+                  redesSociales: []
+                  configuracion: {}
+                  activo: true
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/proclamas/observaciones:
+    get:
+      operationId: listarObservacionesProclamaAdmin
+      summary: Listar observaciones confidenciales de proclamas
+      description: Lista las observaciones enviadas sobre proclamas de la sede. Acceso exclusivo con permiso `proclamas.observaciones`.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.observaciones]
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+        - $ref: "#/components/parameters/Buscar"
+        - name: estado
+          in: query
+          required: false
+          description: Filtrar observaciones no leídas o todas.
+          schema:
+            type: string
+            enum: [no-leidas, todas]
+            default: no-leidas
+        - name: proclamaId
+          in: query
+          required: false
+          description: Filtrar por identificador de proclama.
+          schema:
+            type: integer
+            minimum: 1
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [fechaEnvio, -fechaEnvio]
+            default: -fechaEnvio
+      responses:
+        "200":
+          description: Listado paginado de observaciones.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ObservacionProclamaAdmin"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 1
+                    proclama:
+                      id: 10
+                      contrayente1: Carlos Pérez (de ejemplo)
+                      contrayente2: Ana Gómez (de ejemplo)
+                    nombreCompleto: Persona de ejemplo
+                    correo: persona.ejemplo@correo.test
+                    telefono: "+59170000001"
+                    mensaje: Observación de ejemplo para verificación.
+                    fechaEnvio: "2026-11-12T10:30:00-04:00"
+                    leida: false
+                    leidoEn: null
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/proclamas/observaciones/exportar:
+    get:
+      operationId: exportarObservacionesProclamaAdmin
+      summary: Exportar observaciones confidenciales a CSV
+      description: Exporta las observaciones filtradas en CSV UTF-8 con BOM.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.observaciones, observaciones.exportar]
+      parameters:
+        - $ref: "#/components/parameters/Buscar"
+        - name: estado
+          in: query
+          required: false
+          description: Filtrar observaciones no leídas o todas.
+          schema:
+            type: string
+            enum: [no-leidas, todas]
+            default: no-leidas
+        - name: proclamaId
+          in: query
+          required: false
+          description: Filtrar por identificador de proclama.
+          schema:
+            type: integer
+            minimum: 1
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [fechaEnvio, -fechaEnvio]
+            default: -fechaEnvio
+      responses:
+        "200":
+          description: Archivo CSV con las observaciones.
+          headers:
+            Content-Disposition:
+              description: Nombre sugerido para la descarga.
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: "ID,Proclama,Fecha,Leída\n1,\"Carlos Pérez y Ana Gómez\",2026-11-12,No"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/proclamas/observaciones/resumen:
+    get:
+      operationId: obtenerResumenObservacionesAdmin
+      summary: Contar observaciones sin leer
+      description: Devuelve la cantidad de observaciones pendientes de lectura en la sede.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.observaciones]
+      responses:
+        "200":
+          description: Conteo de observaciones no leídas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: object
+                    required: [noLeidas]
+                    properties:
+                      noLeidas:
+                        type: integer
+                        minimum: 0
+              example:
+                datos:
+                  noLeidas: 2
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/proclamas/observaciones/{id}:
+    get:
+      operationId: obtenerObservacionProclamaAdmin
+      summary: Obtener detalle de una observación
+      description: Devuelve una observación confidencial y registra la consulta en la bitácora.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.observaciones]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle de la observación.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ObservacionProclamaAdmin"
+              example:
+                datos:
+                  id: 1
+                  proclama:
+                    id: 10
+                    contrayente1: Carlos Pérez (de ejemplo)
+                    contrayente2: Ana Gómez (de ejemplo)
+                  nombreCompleto: Persona de ejemplo
+                  correo: persona.ejemplo@correo.test
+                  telefono: "+59170000001"
+                  mensaje: Observación de ejemplo para verificación.
+                  fechaEnvio: "2026-11-12T10:30:00-04:00"
+                  leida: false
+                  leidoEn: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    patch:
+      operationId: marcarObservacionProclamaAdmin
+      summary: Marcar observación como leída o no leída
+      description: Actualiza el estado de lectura de una observación de proclama.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.observaciones]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoMarcarObservacion"
+            example:
+              leida: true
+      responses:
+        "200":
+          description: Observación actualizada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ObservacionProclamaAdmin"
+              example:
+                datos:
+                  id: 1
+                  proclama:
+                    id: 10
+                    contrayente1: Carlos Pérez (de ejemplo)
+                    contrayente2: Ana Gómez (de ejemplo)
+                  nombreCompleto: Persona de ejemplo
+                  correo: persona.ejemplo@correo.test
+                  telefono: "+59170000001"
+                  mensaje: Observación de ejemplo para verificación.
+                  fechaEnvio: "2026-11-12T10:30:00-04:00"
+                  leida: true
+                  leidoEn: "2026-11-12T11:00:00-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    delete:
+      operationId: eliminarObservacionProclamaAdmin
+      summary: Eliminar una observación de proclama
+      description: Elimina una observación confidencial de la sede.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.observaciones]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Observación eliminada.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/proclamas:
+    get:
+      operationId: listarProclamasAdmin
+      summary: Listar proclamas matrimoniales del panel
+      description: Lista las proclamas de la sede (o de todas si es Administrador) con filtros de vigencia y año.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+        - $ref: "#/components/parameters/Buscar"
+        - name: sede
+          in: query
+          required: false
+          description: Filtrar por slug de sede (solo Administrador).
+          schema:
+            type: string
+        - name: vigentes
+          in: query
+          required: false
+          description: Filtrar solo proclamas vigentes o históricas.
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: anio
+          in: query
+          required: false
+          description: Filtrar por año del matrimonio (1900 a 2100).
+          schema:
+            type: integer
+            minimum: 1900
+            maximum: 2100
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [fechaMatrimonio, -fechaMatrimonio]
+            default: fechaMatrimonio
+      responses:
+        "200":
+          description: Listado paginado de proclamas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ProclamaAdmin"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 10
+                    sede:
+                      id: 1
+                      nombre: Parroquia Señor de la Exaltación
+                      slug: senor-de-la-exaltacion
+                    contrayente1: Carlos Pérez (de ejemplo)
+                    contrayente2: Ana Gómez (de ejemplo)
+                    fechaMatrimonio: "2026-12-20T16:00:00-04:00"
+                    tramiteOrigenId: null
+                    fechaRegistro: "2026-11-10T09:00:00-04:00"
+                    numeroProclama: 1
+                    publicaciones:
+                      - numero: 1
+                        fecha: "2026-11-15"
+                    vigente: true
+                    imagenId: null
+                    detalle: null
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    post:
+      operationId: crearProclamaAdmin
+      summary: Crear una proclama matrimonial
+      description: Registra una proclama con hasta 3 fechas de publicación anteriores al matrimonio.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.gestionar]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearProclama"
+            example:
+              contrayente1: Carlos Pérez (de ejemplo)
+              contrayente2: Ana Gómez (de ejemplo)
+              fechaMatrimonio: "2026-12-20T16:00:00-04:00"
+              publicaciones:
+                - fecha: "2026-11-15"
+      responses:
+        "201":
+          description: Proclama creada.
+          headers:
+            Location:
+              description: Ruta de la proclama creada.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ProclamaAdmin"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  contrayente1: Carlos Pérez (de ejemplo)
+                  contrayente2: Ana Gómez (de ejemplo)
+                  fechaMatrimonio: "2026-12-20T16:00:00-04:00"
+                  tramiteOrigenId: null
+                  fechaRegistro: "2026-11-10T09:00:00-04:00"
+                  numeroProclama: 1
+                  publicaciones:
+                    - numero: 1
+                      fecha: "2026-11-15"
+                  vigente: true
+                  imagenId: null
+                  detalle: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/proclamas/exportar:
+    get:
+      operationId: exportarProclamasAdmin
+      summary: Exportar proclamas matrimoniales a CSV
+      description: Exporta las proclamas filtradas en formato CSV UTF-8 con BOM.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.exportar]
+      parameters:
+        - $ref: "#/components/parameters/Buscar"
+        - name: sede
+          in: query
+          required: false
+          description: Filtrar por slug de sede (solo Administrador).
+          schema:
+            type: string
+        - name: vigentes
+          in: query
+          required: false
+          description: Filtrar solo proclamas vigentes o históricas.
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: anio
+          in: query
+          required: false
+          description: Filtrar por año del matrimonio (1900 a 2100).
+          schema:
+            type: integer
+            minimum: 1900
+            maximum: 2100
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [fechaMatrimonio, -fechaMatrimonio]
+            default: fechaMatrimonio
+      responses:
+        "200":
+          description: Archivo CSV con el listado de proclamas.
+          headers:
+            Content-Disposition:
+              description: Nombre sugerido para la descarga.
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: "ID,Contrayente 1,Contrayente 2,Fecha matrimonio\n10,\"Carlos Pérez (de ejemplo)\",\"Ana Gómez (de ejemplo)\",2026-12-20"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/proclamas/{id}:
+    get:
+      operationId: obtenerProclamaAdmin
+      summary: Obtener detalle de una proclama
+      description: Devuelve los datos y publicaciones de una proclama de la sede.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle de la proclama.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ProclamaAdmin"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  contrayente1: Carlos Pérez (de ejemplo)
+                  contrayente2: Ana Gómez (de ejemplo)
+                  fechaMatrimonio: "2026-12-20T16:00:00-04:00"
+                  tramiteOrigenId: null
+                  fechaRegistro: "2026-11-10T09:00:00-04:00"
+                  numeroProclama: 1
+                  publicaciones:
+                    - numero: 1
+                      fecha: "2026-11-15"
+                  vigente: true
+                  imagenId: null
+                  detalle: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    patch:
+      operationId: editarProclamaAdmin
+      summary: Editar una proclama matrimonial
+      description: Actualiza nombres, fecha de matrimonio, imagen o detalle de la proclama.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarProclama"
+            example:
+              contrayente1: Carlos Pérez Rojas (de ejemplo)
+      responses:
+        "200":
+          description: Proclama actualizada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ProclamaAdmin"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  contrayente1: Carlos Pérez Rojas (de ejemplo)
+                  contrayente2: Ana Gómez (de ejemplo)
+                  fechaMatrimonio: "2026-12-20T16:00:00-04:00"
+                  tramiteOrigenId: null
+                  fechaRegistro: "2026-11-10T09:00:00-04:00"
+                  numeroProclama: 1
+                  publicaciones:
+                    - numero: 1
+                      fecha: "2026-11-15"
+                  vigente: true
+                  imagenId: null
+                  detalle: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    delete:
+      operationId: eliminarProclamaAdmin
+      summary: Eliminar una proclama matrimonial
+      description: Elimina la proclama si aún no tiene publicaciones alcanzadas.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Proclama eliminada.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/proclamas/{id}/detalle:
+    patch:
+      operationId: editarDetalleProclamaAdmin
+      summary: Editar contenido enriquecido y galería de una proclama
+      description: Actualiza la imagen principal, galería, contenido BlockNote y lugar de la proclama.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.detalle]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarDetalleProclama"
+            example:
+              imagenId: 31
+              detalle:
+                galeria: [31]
+                lugar:
+                  templo: Templo parroquial (de ejemplo)
+                  direccion: Av. Principal 100 (de ejemplo)
+                  enlaceMapa: null
+      responses:
+        "200":
+          description: Detalle de la proclama actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ProclamaAdmin"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  contrayente1: Carlos Pérez (de ejemplo)
+                  contrayente2: Ana Gómez (de ejemplo)
+                  fechaMatrimonio: "2026-12-20T16:00:00-04:00"
+                  tramiteOrigenId: null
+                  fechaRegistro: "2026-11-10T09:00:00-04:00"
+                  numeroProclama: 1
+                  publicaciones:
+                    - numero: 1
+                      fecha: "2026-11-15"
+                  vigente: true
+                  imagenId: 31
+                  detalle:
+                    contenido: null
+                    galeria: [31]
+                    lugar:
+                      templo: Templo parroquial (de ejemplo)
+                      direccion: Av. Principal 100 (de ejemplo)
+                      enlaceMapa: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/proclamas/{id}/publicaciones:
+    post:
+      operationId: agregarPublicacionProclamaAdmin
+      summary: Agregar una fecha de publicación a una proclama
+      description: Agrega la siguiente publicación (hasta 3) respetando el orden creciente y antes del matrimonio.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoPublicacionProclama"
+            example:
+              fecha: "2026-11-22"
+      responses:
+        "201":
+          description: Publicación agregada.
+          headers:
+            Location:
+              description: Ruta de la proclama actualizada.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ProclamaAdmin"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  contrayente1: Carlos Pérez (de ejemplo)
+                  contrayente2: Ana Gómez (de ejemplo)
+                  fechaMatrimonio: "2026-12-20T16:00:00-04:00"
+                  tramiteOrigenId: null
+                  fechaRegistro: "2026-11-10T09:00:00-04:00"
+                  numeroProclama: 2
+                  publicaciones:
+                    - numero: 1
+                      fecha: "2026-11-15"
+                    - numero: 2
+                      fecha: "2026-11-22"
+                  vigente: true
+                  imagenId: null
+                  detalle: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/proclamas/{id}/publicaciones/{numero}:
+    patch:
+      operationId: cambiarPublicacionProclamaAdmin
+      summary: Cambiar la fecha de una publicación de proclama
+      description: Modifica la fecha de la publicación 1, 2 o 3 manteniendo el orden creciente.
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+        - name: numero
+          in: path
+          required: true
+          description: Número de publicación (1, 2 o 3).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoPublicacionProclama"
+            example:
+              fecha: "2026-11-23"
+      responses:
+        "200":
+          description: Fecha actualizada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ProclamaAdmin"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  contrayente1: Carlos Pérez (de ejemplo)
+                  contrayente2: Ana Gómez (de ejemplo)
+                  fechaMatrimonio: "2026-12-20T16:00:00-04:00"
+                  tramiteOrigenId: null
+                  fechaRegistro: "2026-11-10T09:00:00-04:00"
+                  numeroProclama: 2
+                  publicaciones:
+                    - numero: 1
+                      fecha: "2026-11-15"
+                    - numero: 2
+                      fecha: "2026-11-23"
+                  vigente: true
+                  imagenId: null
+                  detalle: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    delete:
+      operationId: quitarPublicacionProclamaAdmin
+      summary: Quitar la última publicación de una proclama
+      description: Elimina la publicación indicada (solo la última vigente).
+      tags: ["Proclamas (panel)"]
+      security:
+        - cookieSesion: []
+      x-permisos: [proclamas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+        - name: numero
+          in: path
+          required: true
+          description: Número de publicación (1, 2 o 3).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 3
+      responses:
+        "200":
+          description: Publicación eliminada de la proclama.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/ProclamaAdmin"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  contrayente1: Carlos Pérez (de ejemplo)
+                  contrayente2: Ana Gómez (de ejemplo)
+                  fechaMatrimonio: "2026-12-20T16:00:00-04:00"
+                  tramiteOrigenId: null
+                  fechaRegistro: "2026-11-10T09:00:00-04:00"
+                  numeroProclama: 1
+                  publicaciones:
+                    - numero: 1
+                      fecha: "2026-11-15"
+                  vigente: true
+                  imagenId: null
+                  detalle: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
   # <<< panel-administracion <<<
 
   # >>> panel-usuarios (dueño: C) >>>
@@ -3200,7 +4832,542 @@ components:
     # <<< panel-contenido <<<
 
     # >>> panel-administracion (dueño: D) >>>
-    # (vacío: lo completa D en la ola 2)
+    VideoAdmin:
+      type: object
+      required:
+        [
+          id,
+          sede,
+          titulo,
+          descripcion,
+          youtubeVideoId,
+          urlYoutube,
+          urlEmbed,
+          urlMiniatura,
+          duracionSegundos,
+          destacado,
+          orden,
+          fechaPublicacion,
+        ]
+      properties:
+        id:
+          type: integer
+        sede:
+          $ref: "#/components/schemas/SedePadreResumida"
+        titulo:
+          type: string
+        descripcion:
+          type: [string, "null"]
+        youtubeVideoId:
+          type: string
+        urlYoutube:
+          type: string
+        urlEmbed:
+          type: string
+        urlMiniatura:
+          type: string
+        duracionSegundos:
+          type: [integer, "null"]
+        destacado:
+          type: boolean
+        orden:
+          type: integer
+        fechaPublicacion:
+          type: [string, "null"]
+
+    CuerpoCrearVideo:
+      type: object
+      required: [youtube, titulo]
+      additionalProperties: false
+      properties:
+        sedeId:
+          type: [integer, "null"]
+          minimum: 1
+        youtube:
+          type: string
+          description: Identificador de 11 caracteres o URL de YouTube.
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 160
+        descripcion:
+          type: [string, "null"]
+          maxLength: 2000
+          default: null
+        duracionSegundos:
+          type: [integer, "null"]
+          minimum: 1
+          default: null
+        destacado:
+          type: boolean
+          default: false
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date
+          default: null
+
+    CuerpoEditarVideo:
+      type: object
+      additionalProperties: false
+      properties:
+        youtube:
+          type: string
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 160
+        descripcion:
+          type: [string, "null"]
+          maxLength: 2000
+        duracionSegundos:
+          type: [integer, "null"]
+          minimum: 1
+        destacado:
+          type: boolean
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date
+
+    CuerpoReordenarVideos:
+      type: object
+      required: [ids]
+      additionalProperties: false
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+
+    SedeAdmin:
+      type: object
+      required:
+        [
+          id,
+          nombre,
+          slug,
+          tipo,
+          sedePadre,
+          orden,
+          direccion,
+          telefono,
+          whatsapp,
+          correo,
+          ubicacion,
+          imagenPortada,
+          redesSociales,
+          configuracion,
+          activo,
+        ]
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        slug:
+          type: string
+        tipo:
+          $ref: "#/components/schemas/Enumeracion"
+        sedePadre:
+          oneOf:
+            - $ref: "#/components/schemas/SedePadreResumida"
+            - type: "null"
+        orden:
+          type: integer
+        direccion:
+          type: [string, "null"]
+        telefono:
+          type: [string, "null"]
+        whatsapp:
+          type: [string, "null"]
+        correo:
+          type: [string, "null"]
+        ubicacion:
+          type: [object, "null"]
+          additionalProperties: true
+        imagenPortada:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        redesSociales:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        configuracion:
+          type: object
+          additionalProperties: true
+        activo:
+          type: boolean
+
+    NodoSedeAdmin:
+      type: object
+      required: [id, nombre, slug, tipo, orden, activo, hijos]
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        slug:
+          type: string
+        tipo:
+          $ref: "#/components/schemas/Enumeracion"
+        orden:
+          type: integer
+        activo:
+          type: boolean
+        hijos:
+          type: array
+          items:
+            $ref: "#/components/schemas/NodoSedeAdmin"
+
+    RedSocialSedeEntrada:
+      type: object
+      required: [redSocialId, url]
+      additionalProperties: false
+      properties:
+        redSocialId:
+          type: integer
+          minimum: 1
+        url:
+          type: string
+          maxLength: 300
+
+    CuerpoCrearSede:
+      type: object
+      required: [nombre, tipo]
+      additionalProperties: false
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 120
+        slug:
+          type: [string, "null"]
+          maxLength: 80
+          default: null
+        tipo:
+          type: string
+          enum: [PARROQUIA, CAPILLA, COMUNIDAD, COMUNIDAD_PASIONISTA]
+        sedePadreId:
+          type: [integer, "null"]
+          minimum: 1
+          default: null
+        orden:
+          type: integer
+          minimum: 0
+          default: 0
+        direccion:
+          type: [string, "null"]
+          maxLength: 200
+          default: null
+        telefono:
+          type: [string, "null"]
+          maxLength: 30
+          default: null
+        whatsapp:
+          type: [string, "null"]
+          maxLength: 30
+          default: null
+        correo:
+          type: [string, "null"]
+          maxLength: 120
+          default: null
+        latitud:
+          type: [number, "null"]
+          minimum: -90
+          maximum: 90
+          default: null
+        longitud:
+          type: [number, "null"]
+          minimum: -180
+          maximum: 180
+          default: null
+        configuracion:
+          type: object
+          additionalProperties: true
+          default: {}
+        redesSociales:
+          type: array
+          items:
+            $ref: "#/components/schemas/RedSocialSedeEntrada"
+          default: []
+        activo:
+          type: boolean
+          default: true
+
+    CuerpoEditarSede:
+      type: object
+      additionalProperties: false
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 120
+        slug:
+          type: [string, "null"]
+          maxLength: 80
+        tipo:
+          type: string
+          enum: [PARROQUIA, CAPILLA, COMUNIDAD, COMUNIDAD_PASIONISTA]
+        sedePadreId:
+          type: [integer, "null"]
+          minimum: 1
+        orden:
+          type: integer
+          minimum: 0
+        direccion:
+          type: [string, "null"]
+          maxLength: 200
+        telefono:
+          type: [string, "null"]
+          maxLength: 30
+        whatsapp:
+          type: [string, "null"]
+          maxLength: 30
+        correo:
+          type: [string, "null"]
+          maxLength: 120
+        latitud:
+          type: [number, "null"]
+          minimum: -90
+          maximum: 90
+        longitud:
+          type: [number, "null"]
+          minimum: -180
+          maximum: 180
+        imagenPortadaId:
+          type: [integer, "null"]
+          minimum: 1
+        configuracion:
+          type: object
+          additionalProperties: true
+        redesSociales:
+          type: array
+          items:
+            $ref: "#/components/schemas/RedSocialSedeEntrada"
+        activo:
+          type: boolean
+
+    CuerpoMoverSede:
+      type: object
+      required: [sedePadreId]
+      additionalProperties: false
+      properties:
+        sedePadreId:
+          type: [integer, "null"]
+          minimum: 1
+        orden:
+          type: integer
+          minimum: 0
+
+    ObservacionProclamaAdmin:
+      type: object
+      required:
+        [id, proclama, nombreCompleto, correo, telefono, mensaje, fechaEnvio, leida, leidoEn]
+      properties:
+        id:
+          type: integer
+        proclama:
+          type: object
+          required: [id, contrayente1, contrayente2]
+          properties:
+            id:
+              type: integer
+            contrayente1:
+              type: string
+            contrayente2:
+              type: string
+        nombreCompleto:
+          type: [string, "null"]
+        correo:
+          type: [string, "null"]
+        telefono:
+          type: [string, "null"]
+        mensaje:
+          type: string
+        fechaEnvio:
+          type: string
+          format: date-time
+        leida:
+          type: boolean
+        leidoEn:
+          type: [string, "null"]
+
+    CuerpoMarcarObservacion:
+      type: object
+      required: [leida]
+      additionalProperties: false
+      properties:
+        leida:
+          type: boolean
+
+    PublicacionProclamaAdmin:
+      type: object
+      required: [numero, fecha]
+      properties:
+        numero:
+          type: integer
+          minimum: 1
+          maximum: 3
+        fecha:
+          type: string
+          format: date
+
+    DetalleProclamaEntrada:
+      type: object
+      additionalProperties: false
+      properties:
+        contenido:
+          type: [object, "null"]
+          additionalProperties: true
+        galeria:
+          type: array
+          maxItems: 12
+          items:
+            type: integer
+            minimum: 1
+        lugar:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [templo]
+          properties:
+            templo:
+              type: string
+              minLength: 1
+              maxLength: 150
+            direccion:
+              type: [string, "null"]
+              maxLength: 200
+            enlaceMapa:
+              type: [string, "null"]
+
+    ProclamaAdmin:
+      type: object
+      required:
+        [
+          id,
+          sede,
+          contrayente1,
+          contrayente2,
+          fechaMatrimonio,
+          tramiteOrigenId,
+          fechaRegistro,
+          numeroProclama,
+          publicaciones,
+          vigente,
+          imagenId,
+          detalle,
+        ]
+      properties:
+        id:
+          type: integer
+        sede:
+          $ref: "#/components/schemas/SedePadreResumida"
+        contrayente1:
+          type: string
+        contrayente2:
+          type: string
+        fechaMatrimonio:
+          type: string
+          format: date-time
+        tramiteOrigenId:
+          type: [integer, "null"]
+        fechaRegistro:
+          type: string
+          format: date-time
+        numeroProclama:
+          type: integer
+        publicaciones:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicacionProclamaAdmin"
+        vigente:
+          type: boolean
+        imagenId:
+          type: [integer, "null"]
+        detalle:
+          type: [object, "null"]
+          additionalProperties: true
+
+    CuerpoPublicacionProclama:
+      type: object
+      required: [fecha]
+      additionalProperties: false
+      properties:
+        fecha:
+          type: string
+          format: date
+
+    CuerpoCrearProclama:
+      type: object
+      required: [contrayente1, contrayente2, fechaMatrimonio]
+      additionalProperties: false
+      properties:
+        sedeId:
+          type: integer
+          minimum: 1
+        contrayente1:
+          type: string
+          minLength: 1
+          maxLength: 150
+        contrayente2:
+          type: string
+          minLength: 1
+          maxLength: 150
+        fechaMatrimonio:
+          type: string
+          format: date-time
+        tramiteOrigenId:
+          type: [integer, "null"]
+          minimum: 1
+        publicaciones:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/CuerpoPublicacionProclama"
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetalleProclamaEntrada"
+            - type: "null"
+
+    CuerpoEditarProclama:
+      type: object
+      additionalProperties: false
+      properties:
+        contrayente1:
+          type: string
+          minLength: 1
+          maxLength: 150
+        contrayente2:
+          type: string
+          minLength: 1
+          maxLength: 150
+        fechaMatrimonio:
+          type: string
+          format: date-time
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetalleProclamaEntrada"
+            - type: "null"
+
+    CuerpoEditarDetalleProclama:
+      type: object
+      additionalProperties: false
+      properties:
+        imagenId:
+          type: [integer, "null"]
+          minimum: 1
+        detalle:
+          oneOf:
+            - $ref: "#/components/schemas/DetalleProclamaEntrada"
+            - type: "null"
     # <<< panel-administracion <<<
 
     # >>> panel-usuarios (dueño: C) >>>
