@@ -29,6 +29,8 @@ export function aUsuarioSesion(fila, sesionExpiraEn, gruposAsignados = []) {
     id: fila.id,
     nombreCompleto: fila.nombre_completo,
     correo: fila.correo,
+    telefono: fila.telefono ?? null,
+    cargo: fila.cargo ?? null,
     rol,
     sede:
       fila.sede_id === null

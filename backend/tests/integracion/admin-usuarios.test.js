@@ -105,6 +105,8 @@ describe('GET /api/admin/usuarios y GET /api/admin/usuarios/:id', () => {
         id: expect.any(Number),
         nombreCompleto: expect.any(String),
         correo: expect.any(String),
+        telefono: u.telefono === null ? null : expect.any(String),
+        cargo: u.cargo === null ? null : expect.any(String),
         rol: { codigo: expect.any(String), nombre: expect.any(String) },
         sede:
           u.sede === null
@@ -282,5 +284,96 @@ describe('POST, PATCH y restablecer-contrasena en /api/admin/usuarios', () => {
       .send({ activo: false });
     expect(desactivado.status).toBe(200);
     expect(desactivado.body.datos.activo).toBe(false);
+  });
+
+  it('normaliza teléfono y cargo, busca por cargo, exporta en CSV y oculta el teléfono en bitácora', async () => {
+    const sufijo = randomUUID().slice(0, 8);
+    const cargoUnico = `Coordinadora de prueba ${sufijo}`;
+
+    for (const telInvalido of ['123456', '+1234567890123456', '7123abc45']) {
+      const rechazo = await request(app)
+        .post('/api/admin/usuarios')
+        .set('Cookie', sesiones.admin)
+        .send({
+          nombreCompleto: 'Teléfono Inválido',
+          correo: `tel-invalido-${sufijo}@parroquia.test`,
+          telefono: telInvalido,
+          rol: 'SECRETARIA',
+          sedeId: sedePrincipalId,
+          contrasena: 'Temporal-Obrajes-2026',
+        });
+      expect(rechazo.status).toBe(400);
+      expect(rechazo.body.error.detalles).toContainEqual({
+        campo: 'telefono',
+        mensaje: 'Escribe un número de 7 a 15 dígitos, por ejemplo 71234567 o +59171234567.',
+      });
+    }
+
+    const creado = await request(app)
+      .post('/api/admin/usuarios')
+      .set('Cookie', sesiones.admin)
+      .send({
+        nombreCompleto: `Persona Con Datos ${sufijo}`,
+        correo: `datos-${sufijo}@parroquia.test`,
+        telefono: ' +591 (712) 345-67 ',
+        cargo: `  ${cargoUnico}  `,
+        rol: 'SECRETARIA',
+        sedeId: sedePrincipalId,
+        contrasena: 'Temporal-Obrajes-2026',
+      });
+    expect(creado.status).toBe(201);
+    const id = creado.body.datos.id;
+    usuariosApiCreados.push(id);
+    expect(creado.body.datos.telefono).toBe('+59171234567');
+    expect(creado.body.datos.cargo).toBe(cargoUnico);
+
+    // Búsqueda por cargo.
+    const porCargo = await request(app)
+      .get(`/api/admin/usuarios?buscar=${encodeURIComponent(cargoUnico)}`)
+      .set('Cookie', sesiones.admin);
+    expect(porCargo.status).toBe(200);
+    expect(porCargo.body.datos.map((u) => u.id)).toEqual([id]);
+
+    // Exportación CSV con columnas Cargo y Teléfono.
+    const csvRes = await request(app)
+      .get(`/api/admin/usuarios/exportar?buscar=${encodeURIComponent(cargoUnico)}`)
+      .set('Cookie', sesiones.admin);
+    expect(csvRes.status).toBe(200);
+    expect(csvRes.text).toContain('Cargo;Teléfono');
+    expect(csvRes.text).toContain(cargoUnico);
+    expect(csvRes.text).toContain('+59171234567');
+
+    // Edición de teléfono y cargo, y borrado de teléfono con null.
+    const editado = await request(app)
+      .patch(`/api/admin/usuarios/${id}`)
+      .set('Cookie', sesiones.admin)
+      .send({ telefono: '79876543', cargo: 'Secretaria parroquial' });
+    expect(editado.status).toBe(200);
+    expect(editado.body.datos.telefono).toBe('79876543');
+    expect(editado.body.datos.cargo).toBe('Secretaria parroquial');
+
+    const sinTelefono = await request(app)
+      .patch(`/api/admin/usuarios/${id}`)
+      .set('Cookie', sesiones.admin)
+      .send({ telefono: null });
+    expect(sinTelefono.status).toBe(200);
+    expect(sinTelefono.body.datos.telefono).toBeNull();
+
+    // Bitácora: teléfono siempre "[dato personal]" cuando tiene valor, cargo normal.
+    const { rows: bitacora } = await consultar(
+      `SELECT accion, datos_anteriores, datos_nuevos
+         FROM bitacora_cambio
+        WHERE entidad = 'usuario' AND entidad_id = $1
+        ORDER BY id ASC`,
+      [String(id)],
+    );
+    expect(bitacora).toHaveLength(3);
+    expect(bitacora[0].datos_nuevos.telefono).toBe('[dato personal]');
+    expect(bitacora[0].datos_nuevos.cargo).toBe(cargoUnico);
+    expect(bitacora[1].datos_anteriores.telefono).toBe('[dato personal]');
+    expect(bitacora[1].datos_nuevos.telefono).toBe('[dato personal]');
+    expect(bitacora[1].datos_nuevos.cargo).toBe('Secretaria parroquial');
+    expect(bitacora[2].datos_anteriores.telefono).toBe('[dato personal]');
+    expect(bitacora[2].datos_nuevos.telefono).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router';
-import { LogOut, Menu, X } from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { LogOut, Menu, User, X } from 'lucide-react';
 
 import logoBlanco from '../../assets/parroquia/logos/logo-horizontal-blanco.svg';
 import { usePermisos } from '../permisos/usePermisos.js';
@@ -105,6 +105,35 @@ export default function LayoutPanel() {
             </button>
           </div>
           <MenuLateral secciones={seccionesVisibles} alNavegar={() => setMenuAbierto(false)} />
+          <div className="border-t border-white/10 px-3 py-3">
+            <NavLink
+              to="/admin/mi-cuenta"
+              onClick={() => setMenuAbierto(false)}
+              className={({ isActive }) =>
+                `relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 ease-salida focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none ${
+                  isActive
+                    ? 'bg-ink-soft font-semibold text-white'
+                    : 'text-muted-on-dark hover:bg-white/5 hover:text-white'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-sm bg-gold"
+                    />
+                  )}
+                  <User
+                    className={`size-4 shrink-0 ${isActive ? 'text-gold' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>Mi cuenta</span>
+                </>
+              )}
+            </NavLink>
+          </div>
         </div>
       </aside>
 
@@ -123,17 +152,21 @@ export default function LayoutPanel() {
           </button>
 
           <p className="min-w-0 truncate text-sm font-semibold text-ink sm:text-base">
-            {seccionActual?.titulo ?? 'Panel de gestión'}
+            {seccionActual?.titulo ?? (pathname === '/admin/mi-cuenta' ? 'Mi cuenta' : 'Panel de gestión')}
           </p>
 
           <div className="ml-auto flex min-w-0 items-center gap-3">
             {usuario && (
-              <p className="hidden min-w-0 text-right text-sm leading-tight sm:block">
+              <Link
+                to="/admin/mi-cuenta"
+                aria-label={`Mi cuenta (${usuario.nombreCompleto})`}
+                className="hidden min-w-0 rounded-md px-2 py-1 text-right text-sm leading-tight transition-colors duration-150 ease-salida hover:bg-panel focus-visible:outline-2 focus-visible:outline-ink sm:block"
+              >
                 <span className="block truncate font-semibold text-ink">{usuario.nombreCompleto}</span>
                 <span className="block truncate text-xs text-muted">
                   {usuario.rol.nombre} · {usuario.sede?.nombre ?? 'Todas las sedes'}
                 </span>
-              </p>
+              </Link>
             )}
             <button
               type="button"

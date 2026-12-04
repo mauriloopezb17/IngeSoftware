@@ -1606,6 +1606,8 @@ paths:
                   id: 3
                   nombreCompleto: Usuario de ejemplo
                   correo: usuario@ejemplo.test
+                  telefono: null
+                  cargo: Secretaria parroquial (de ejemplo)
                   rol:
                     codigo: SECRETARIA
                     nombre: Secretaría
@@ -1676,6 +1678,8 @@ paths:
                   id: 1
                   nombreCompleto: Administrador de ejemplo
                   correo: admin@ejemplo.test
+                  telefono: "+59171234567"
+                  cargo: Administrador (de ejemplo)
                   rol:
                     codigo: ADMINISTRADOR
                     nombre: Administrador
@@ -1687,6 +1691,69 @@ paths:
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
         "401":
           $ref: "#/components/responses/NoAutenticado"
+
+    # >>> sesion-cuenta (dueño: C) >>>
+    patch:
+      operationId: actualizarMiCuenta
+      summary: Actualizar nombre y teléfono de la cuenta actual
+      description: |
+        Permite al usuario autenticado (cualquier rol, incluido el Coordinador de grupo)
+        actualizar su `nombreCompleto` y su `telefono`.
+      tags:
+        - Recuperación y cuenta
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarCuenta"
+            example:
+              nombreCompleto: Usuario de ejemplo
+              telefono: "+59171234567"
+      responses:
+        "200":
+          description: Datos de la sesión actualizados.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioSesion"
+              example:
+                datos:
+                  id: 3
+                  nombreCompleto: Usuario de ejemplo
+                  correo: usuario@ejemplo.test
+                  telefono: "+59171234567"
+                  cargo: Secretaria parroquial (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  permisos:
+                    - avisos.gestionar
+                    - eventos.gestionar
+                  fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
+                  sesionExpiraEn: "2026-11-12T16:31:05-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    # <<< sesion-cuenta <<<
 
   /auth/cambiar-contrasena:
     post:
@@ -2891,6 +2958,8 @@ components:
         - id
         - nombreCompleto
         - correo
+        - telefono
+        - cargo
         - rol
         - sede
         - permisos
@@ -2904,6 +2973,10 @@ components:
         correo:
           type: string
           format: email
+        telefono:
+          type: [string, "null"]
+        cargo:
+          type: [string, "null"]
         rol:
           $ref: "#/components/schemas/Enumeracion"
         sede:
@@ -2931,7 +3004,17 @@ components:
     # <<< sesion-recuperacion <<<
 
     # >>> sesion-cuenta (dueño: C) >>>
-    # (vacío: lo completa C tras fusionarse A)
+    CuerpoEditarCuenta:
+      type: object
+      additionalProperties: false
+      properties:
+        nombreCompleto:
+          type: string
+          minLength: 1
+          maxLength: 120
+        telefono:
+          type: [string, "null"]
+          maxLength: 20
     # <<< sesion-cuenta <<<
 
     # >>> panel-contenido (dueño: A) >>>

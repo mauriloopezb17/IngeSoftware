@@ -104,7 +104,13 @@ export default function Usuarios() {
               {usuario.activo ? 'Activo' : 'Inactivo'}
             </Insignia>
           </div>
-          <p className="mt-1 break-all text-sm text-ink">{usuario.correo}</p>
+          <p className="mt-1 break-all text-sm text-ink">
+            {usuario.correo}
+            {usuario.telefono && <span className="text-muted"> · Tel: {usuario.telefono}</span>}
+          </p>
+          {usuario.cargo && (
+            <p className="mt-0.5 text-xs text-ink sm:hidden">Cargo: {usuario.cargo}</p>
+          )}
           <p className="mt-1 text-xs text-muted">
             Sede: {usuario.sede ? usuario.sede.nombre : 'Todas las sedes'} · Último acceso:{' '}
             {formatearFechaUsuario(usuario.fechaUltimoAcceso)}
@@ -116,6 +122,18 @@ export default function Usuarios() {
           )}
         </div>
       ),
+    },
+    {
+      id: 'cargo',
+      encabezado: 'Cargo',
+      claseEncabezado: 'hidden sm:table-cell',
+      claseCelda: 'hidden sm:table-cell text-sm',
+      render: (usuario) =>
+        usuario.cargo ? (
+          <span className="text-ink">{usuario.cargo}</span>
+        ) : (
+          <span className="text-muted">Sin cargo</span>
+        ),
     },
     ...(puedeGestionar
       ? [
@@ -225,6 +243,7 @@ export default function Usuarios() {
         <TablaListado
           caption="Usuarios"
           nombrePaginacion="Paginación de usuarios"
+          claseTabla="min-w-full"
           columnas={columnas}
           datos={usuarios}
           paginacion={paginacion}
@@ -239,7 +258,7 @@ export default function Usuarios() {
           onReintentar={usuariosQuery.refetch}
           busqueda={busqueda}
           onCambiarBusqueda={setBusqueda}
-          placeholderBusqueda="Nombre o correo"
+          placeholderBusqueda="Nombre, correo o cargo"
           filtrosExtra={
             <>
               <div className="w-full sm:w-auto sm:min-w-[160px]">
