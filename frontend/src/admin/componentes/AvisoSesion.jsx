@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Clock, Loader2, LogOut, TriangleAlert } from 'lucide-react';
 
+import { ErrorApi } from '../../services/clienteHttp.js';
+import { reenviarCodigoLoginApi } from '../sesion/api.js';
 import { useSesion } from '../sesion/SesionContexto.js';
 import { formatearHora, formatearRestante, MINUTOS_DE_AVISO, useEstadoDeSesion } from '../sesion/vencimiento.js';
 
@@ -19,10 +21,13 @@ const botonSecundario =
 //    Lo que no se guardó sigue ahí y se puede guardar después de entrar. Solo «Ir al inicio de sesión» sale.
 // No es un diálogo modal: así se puede seguir copiando o guardando mientras tanto.
 export default function AvisoSesion() {
-  const { usuario, sesionVencida, renovarSesion, cerrarSesion } = useSesion();
+  const { usuario, sesionVencida, renovarSesion, verificarCodigoLogin, cerrarSesion } =
+    useSesion();
   const navegar = useNavigate();
   const idContrasena = useId();
+  const idCodigo = useId();
   const campo = useRef(null);
+  const campoCodigo = useRef(null);
 
   const { estado: porTiempo, restanteMs } = useEstadoDeSesion(usuario?.sesionExpiraEn);
   const vencida = sesionVencida || porTiempo === 'vencida';
@@ -30,14 +35,28 @@ export default function AvisoSesion() {
 
   const [pidiendoContrasena, setPidiendoContrasena] = useState(false);
   const [contrasena, setContrasena] = useState('');
+  const [verificacion, setVerificacion] = useState(null);
+  const [codigo, setCodigo] = useState('');
+  const [esperaReenvio, setEsperaReenvio] = useState(0);
+  const [reenviando, setReenviando] = useState(false);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [renovada, setRenovada] = useState(false);
 
   // Al pedir la contraseña desde «Renovar sesión», el foco pasa al campo (lo pidió la persona).
   useEffect(() => {
-    if (pidiendoContrasena && porVencer) campo.current?.focus();
-  }, [pidiendoContrasena, porVencer]);
+    if (pidiendoContrasena && porVencer && !verificacion) campo.current?.focus();
+  }, [pidiendoContrasena, porVencer, verificacion]);
+
+  useEffect(() => {
+    if (verificacion) campoCodigo.current?.focus();
+  }, [verificacion]);
+
+  useEffect(() => {
+    if (esperaReenvio <= 0) return undefined;
+    const t = setTimeout(() => setEsperaReenvio((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [esperaReenvio]);
 
   // El mensaje «Sesión renovada» se retira solo.
   useEffect(() => {
@@ -58,7 +77,13 @@ export default function AvisoSesion() {
     setEnviando(true);
     setError('');
     try {
-      await renovarSesion(contrasena);
+      const resultado = await renovarSesion(contrasena);
+      if (resultado?.requiereCodigo) {
+        setVerificacion(resultado);
+        setCodigo('');
+        setContrasena('');
+        return;
+      }
       setContrasena('');
       setPidiendoContrasena(false);
       setRenovada(true);
@@ -67,6 +92,56 @@ export default function AvisoSesion() {
       campo.current?.focus();
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function confirmarCodigo(evento) {
+    evento.preventDefault();
+    const limpio = codigo.replace(/\D/g, '');
+    if (!/^\d{6}$/.test(limpio)) {
+      setError('Escribe el código de 6 dígitos que enviamos a tu correo.');
+      campoCodigo.current?.focus();
+      return;
+    }
+    setEnviando(true);
+    setError('');
+    try {
+      await verificarCodigoLogin({ codigo: limpio });
+      setVerificacion(null);
+      setCodigo('');
+      setContrasena('');
+      setPidiendoContrasena(false);
+      setEsperaReenvio(0);
+      setRenovada(true);
+    } catch (e) {
+      if (e instanceof ErrorApi && e.estado === 401) {
+        setVerificacion(null);
+        setCodigo('');
+      }
+      setError(e.message);
+      campoCodigo.current?.focus();
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function reenviar() {
+    if (reenviando || esperaReenvio > 0) return;
+    setReenviando(true);
+    setError('');
+    try {
+      await reenviarCodigoLoginApi();
+      setEsperaReenvio(60);
+    } catch (e) {
+      if (e instanceof ErrorApi && e.estado === 429) {
+        setEsperaReenvio(e.reintentarEnSegundos || 60);
+      } else if (e instanceof ErrorApi && e.estado === 401) {
+        setVerificacion(null);
+        setCodigo('');
+      }
+      setError(e.message);
+    } finally {
+      setReenviando(false);
     }
   }
 
@@ -124,7 +199,64 @@ export default function AvisoSesion() {
       )}
 
       {mostrarFormulario ? (
-        <form onSubmit={renovar} noValidate className="mt-3 flex flex-col gap-2">
+        verificacion ? (
+          <form onSubmit={confirmarCodigo} noValidate className="mt-3 flex flex-col gap-2">
+            <p className="text-xs text-ink">
+              Te enviamos un código de 6 dígitos a{' '}
+              <strong className="font-semibold">{verificacion.correoParcial}</strong>.
+            </p>
+            <label htmlFor={idCodigo} className="text-xs font-semibold text-muted">
+              Código de verificación
+            </label>
+            <input
+              id={idCodigo}
+              ref={campoCodigo}
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={codigo}
+              onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              aria-invalid={error ? 'true' : undefined}
+              aria-describedby={error ? `${idCodigo}-error` : undefined}
+              className={`rounded-md border bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink ${
+                error ? 'border-danger' : 'border-sand'
+              }`}
+            />
+            {error && (
+              <p id={`${idCodigo}-error`} role="alert" className="text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={enviando} className={botonPrimario}>
+                {enviando && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+                Verificar código
+              </button>
+              <button
+                type="button"
+                onClick={reenviar}
+                disabled={enviando || reenviando || esperaReenvio > 0}
+                className={botonSecundario}
+              >
+                {esperaReenvio > 0 ? `Reenviar (${esperaReenvio} s)` : 'Reenviar código'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVerificacion(null);
+                  setCodigo('');
+                  setError('');
+                }}
+                disabled={enviando}
+                className={botonSecundario}
+              >
+                Volver
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={renovar} noValidate className="mt-3 flex flex-col gap-2">
           <label htmlFor={idContrasena} className="text-xs font-semibold text-muted">
             Contraseña de {usuario.correo}
           </label>
@@ -173,6 +305,7 @@ export default function AvisoSesion() {
             <p className="text-xs text-muted">Si sales ahora, se pierde lo que no guardaste.</p>
           )}
         </form>
+        )
       ) : (
         <div className="mt-3">
           <button type="button" onClick={() => setPidiendoContrasena(true)} className={botonPrimario}>

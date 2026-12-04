@@ -159,3 +159,182 @@ export function contrasenaCambiada({ nombreCompleto, fecha = new Date() }) {
     texto,
   };
 }
+
+// >>> Bloque B (ola 2): verificación en dos pasos >>>
+export function codigoInicioSesion({ nombreCompleto, codigo }) {
+  const nombreSeguro = escaparHtml(nombreCompleto || 'usuario');
+  const codigoSeguro = escaparHtml(codigo);
+  const asunto = 'Código de verificación · Parroquia Señor de la Exaltación';
+
+  const cuerpoHtml = `
+    <p style="margin:0 0 16px 0;">Hola, <strong>${nombreSeguro}</strong>:</p>
+    <p style="margin:0 0 16px 0;">
+      Usa este código para completar tu inicio de sesión en el panel de gestión:
+    </p>
+    <div style="margin:24px 0;padding:18px 24px;background-color:${COLORES.cream};border:1px solid ${COLORES.sand};border-radius:4px;text-align:center;">
+      <span style="font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:${COLORES.ink};">
+        ${codigoSeguro}
+      </span>
+    </div>
+    <p style="margin:0 0 12px 0;font-size:14px;color:${COLORES.muted};">
+      Este código es de un solo uso y es válido durante <strong>10 minutos</strong>.
+    </p>
+    <p style="margin:16px 0 0 0;padding:12px 16px;background-color:${COLORES.cream};border-left:3px solid ${COLORES.gold};font-size:14px;color:${COLORES.ink};">
+      Si no fuiste tú, cambia tu contraseña de inmediato.
+    </p>`;
+
+  const texto = [
+    `Hola, ${nombreCompleto || 'usuario'}:`,
+    '',
+    'Usa este código para completar tu inicio de sesión en el panel de gestión de la Parroquia Señor de la Exaltación:',
+    '',
+    `Código: ${codigo}`,
+    '',
+    'Es de un solo uso y es válido durante 10 minutos.',
+    'Si no fuiste tú, cambia tu contraseña de inmediato.',
+  ].join('\n');
+
+  return {
+    plantilla: 'codigoInicioSesion',
+    asunto,
+    html: envolverHtml({ titulo: asunto, cuerpoHtml }),
+    texto,
+  };
+}
+
+export function codigoActivarDosPasos({ nombreCompleto, codigo }) {
+  const nombreSeguro = escaparHtml(nombreCompleto || 'usuario');
+  const codigoSeguro = escaparHtml(codigo);
+  const asunto = 'Activar verificación en dos pasos · Parroquia Señor de la Exaltación';
+
+  const cuerpoHtml = `
+    <p style="margin:0 0 16px 0;">Hola, <strong>${nombreSeguro}</strong>:</p>
+    <p style="margin:0 0 16px 0;">
+      Usa este código para confirmar la activación de la verificación en dos pasos en tu cuenta:
+    </p>
+    <div style="margin:24px 0;padding:18px 24px;background-color:${COLORES.cream};border:1px solid ${COLORES.sand};border-radius:4px;text-align:center;">
+      <span style="font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:${COLORES.ink};">
+        ${codigoSeguro}
+      </span>
+    </div>
+    <p style="margin:0 0 12px 0;font-size:14px;color:${COLORES.muted};">
+      Este código es de un solo uso y es válido durante <strong>10 minutos</strong>.
+    </p>
+    <p style="margin:16px 0 0 0;padding:12px 16px;background-color:${COLORES.cream};border-left:3px solid ${COLORES.gold};font-size:14px;color:${COLORES.ink};">
+      Si no lo pediste, cambia tu contraseña de inmediato.
+    </p>`;
+
+  const texto = [
+    `Hola, ${nombreCompleto || 'usuario'}:`,
+    '',
+    'Usa este código para confirmar la activación de la verificación en dos pasos en tu cuenta:',
+    '',
+    `Código: ${codigo}`,
+    '',
+    'Es de un solo uso y es válido durante 10 minutos.',
+    'Si no lo pediste, cambia tu contraseña de inmediato.',
+  ].join('\n');
+
+  return {
+    plantilla: 'codigoActivarDosPasos',
+    asunto,
+    html: envolverHtml({ titulo: asunto, cuerpoHtml }),
+    texto,
+  };
+}
+
+export function avisoDosPasos({ nombreCompleto, activa, fecha = new Date() }) {
+  const nombreSeguro = escaparHtml(nombreCompleto || 'usuario');
+  const fechaBolivia = formatearFechaBolivia(fecha);
+  const fechaSegura = escaparHtml(fechaBolivia);
+  const accionTexto = activa ? 'activó' : 'desactivó';
+  const asunto = activa
+    ? 'Se activó la verificación en dos pasos · Parroquia Señor de la Exaltación'
+    : 'Se desactivó la verificación en dos pasos · Parroquia Señor de la Exaltación';
+
+  const cuerpoHtml = `
+    <p style="margin:0 0 16px 0;">Hola, <strong>${nombreSeguro}</strong>:</p>
+    <p style="margin:0 0 16px 0;">
+      Te confirmamos que el <strong>${fechaSegura}</strong> (hora de Bolivia) se ${accionTexto}
+      la verificación en dos pasos de tu cuenta en el panel de gestión.
+    </p>
+    <p style="margin:16px 0 0 0;padding:12px 16px;background-color:${COLORES.cream};border-left:3px solid ${COLORES.gold};font-size:14px;color:${COLORES.ink};">
+      Si no fuiste tú, avisa al administrador de la parroquia de inmediato.
+    </p>`;
+
+  const texto = [
+    `Hola, ${nombreCompleto || 'usuario'}:`,
+    '',
+    `Te confirmamos que el ${fechaBolivia} (hora de Bolivia) se ${accionTexto} la verificación en dos pasos de tu cuenta en el panel de gestión de la Parroquia Señor de la Exaltación.`,
+    '',
+    'Si no fuiste tú, avisa al administrador de la parroquia de inmediato.',
+  ].join('\n');
+
+  return {
+    plantilla: 'avisoDosPasos',
+    asunto,
+    html: envolverHtml({ titulo: asunto, cuerpoHtml }),
+    texto,
+  };
+}
+// <<< Bloque B (ola 2) <<<
+
+// >>> Bloque C (ola 2): invitación de cuenta >>>
+export function invitacion({ nombreCompleto, invitadoPor, rolNombre, sedeNombre, enlace }) {
+  const nombreSeguro = escaparHtml(nombreCompleto || 'usuario');
+  const invitadoPorSeguro = escaparHtml(invitadoPor || 'el administrador');
+  const rolSeguro = escaparHtml(rolNombre || 'Usuario');
+  const sedeSegura = escaparHtml(sedeNombre || 'Todas las sedes');
+  const enlaceSeguro = escaparHtml(enlace);
+  const asunto = 'Invitación al panel de gestión · Parroquia Señor de la Exaltación';
+
+  const cuerpoHtml = `
+    <p style="margin:0 0 16px 0;">Hola, <strong>${nombreSeguro}</strong>:</p>
+    <p style="margin:0 0 16px 0;">
+      <strong>${invitadoPorSeguro}</strong> creó tu cuenta para acceder al panel de gestión de la
+      Parroquia Señor de la Exaltación.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;width:100%;background-color:${COLORES.cream};border:1px solid ${COLORES.sand};border-radius:4px;">
+      <tr>
+        <td style="padding:12px 16px;font-size:14px;line-height:1.5;color:${COLORES.ink};">
+          <strong>Rol asignado:</strong> ${rolSeguro}<br />
+          <strong>Sede:</strong> ${sedeSegura}
+        </td>
+      </tr>
+    </table>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
+      <tr>
+        <td style="background-color:${COLORES.gold};border-radius:3px;">
+          <a href="${enlaceSeguro}" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:600;color:${COLORES.ink};text-decoration:none;">
+            Elegir mi contraseña
+          </a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0 0 12px 0;font-size:14px;color:${COLORES.muted};">
+      Este enlace es de un solo uso y es válido durante <strong>72 horas</strong>.
+    </p>
+    <p style="margin:0 0 12px 0;font-size:14px;color:${COLORES.muted};">
+      Si el botón no funciona, copia y pega este enlace en tu navegador:<br />
+      <span style="word-break:break-all;color:${COLORES.ink};">${enlaceSeguro}</span>
+    </p>`;
+
+  const texto = [
+    `Hola, ${nombreCompleto || 'usuario'}:`,
+    '',
+    `${invitadoPor || 'El administrador'} creó tu cuenta para acceder al panel de gestión de la Parroquia Señor de la Exaltación.`,
+    `Rol asignado: ${rolNombre || 'Usuario'}`,
+    `Sede: ${sedeNombre || 'Todas las sedes'}`,
+    '',
+    'Abre este enlace para elegir tu contraseña y activar tu cuenta (válido durante 72 horas, de un solo uso):',
+    enlace,
+  ].join('\n');
+
+  return {
+    plantilla: 'invitacion',
+    asunto,
+    html: envolverHtml({ titulo: asunto, cuerpoHtml }),
+    texto,
+  };
+}
+// <<< Bloque C <<<
