@@ -1618,8 +1618,36 @@ paths:
                   permisos:
                     - avisos.gestionar
                     - eventos.gestionar
+                  dosPasos:
+                    activa: false
+                    exigida: false
                   fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
+        "202":
+          description: La cuenta requiere verificación en dos pasos; se envió un código de 6 dígitos por correo y se emitió `parroquia_verificacion`.
+          headers:
+            Set-Cookie:
+              description: Cookie `parroquia_verificacion` (`HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, 10 minutos).
+              schema:
+                type: string
+                example: parroquia_verificacion=<jwt>; Path=/api/auth; HttpOnly; SameSite=Strict; Max-Age=600
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/AvisoVerificacionLogin"
+              example:
+                datos:
+                  requiereCodigo: true
+                  correoParcial: us•••@ejemplo.test
+                  expiraEn: "2026-11-12T08:41:05-04:00"
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
@@ -1628,6 +1656,8 @@ paths:
           $ref: "#/components/responses/SinPermiso"
         "429":
           $ref: "#/components/responses/DemasiadasSolicitudes"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
 
   /auth/logout:
     post:
@@ -1687,6 +1717,9 @@ paths:
                   permisos:
                     - usuarios.gestionar
                     - documentacion.ver
+                  dosPasos:
+                    activa: false
+                    exigida: false
                   fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
         "401":
@@ -1745,6 +1778,9 @@ paths:
                   permisos:
                     - avisos.gestionar
                     - eventos.gestionar
+                  dosPasos:
+                    activa: false
+                    exigida: false
                   fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
         "400":
@@ -1800,6 +1836,97 @@ paths:
   # <<< sesion <<<
 
   # >>> sesion-recuperacion (dueño: B) >>>
+  /auth/login/verificar:
+    post:
+      operationId: verificarCodigoInicioSesion
+      summary: Verificar el código de 6 dígitos para completar el inicio de sesión
+      description: |
+        Valida el código enviado por correo usando la cookie `parroquia_verificacion`.
+        Si es correcto, borra la cookie temporal y abre la sesión normal (`parroquia_sesion`).
+      tags:
+        - Recuperación y cuenta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoVerificarCodigo"
+            example:
+              codigo: "123456"
+      responses:
+        "200":
+          description: Código verificado; sesión iniciada.
+          headers:
+            Set-Cookie:
+              description: Cookie `parroquia_sesion` y borrado de `parroquia_verificacion`.
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/UsuarioSesion"
+              example:
+                datos:
+                  id: 3
+                  nombreCompleto: Usuario de ejemplo
+                  correo: usuario@ejemplo.test
+                  telefono: null
+                  cargo: Secretaria parroquial (de ejemplo)
+                  rol:
+                    codigo: SECRETARIA
+                    nombre: Secretaría
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  permisos:
+                    - avisos.gestionar
+                  dosPasos:
+                    activa: true
+                    exigida: false
+                  fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
+                  sesionExpiraEn: "2026-11-12T16:31:05-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+
+  /auth/login/reenviar-codigo:
+    post:
+      operationId: reenviarCodigoInicioSesion
+      summary: Reenviar el código de verificación al correo durante el inicio de sesión
+      description: |
+        Anula el código anterior y envía uno nuevo de 6 dígitos. Exige espera de **60 segundos**
+        entre reenvíos, máximo **5 reenvíos** por inicio de sesión y **10 códigos** por cuenta y hora.
+      tags:
+        - Recuperación y cuenta
+      security: []
+      responses:
+        "204":
+          description: Nuevo código enviado por correo.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
   /auth/recuperar-contrasena:
     post:
       operationId: solicitarRecuperacionContrasena
@@ -1910,6 +2037,123 @@ paths:
           $ref: "#/components/responses/ErrorValidacion"
         "429":
           $ref: "#/components/responses/DemasiadasSolicitudes"
+
+  /auth/dos-pasos/activar:
+    post:
+      operationId: activarDosPasos
+      summary: Enviar código por correo para activar la verificación en dos pasos
+      description: |
+        Envía un código de 6 dígitos (válido 10 minutos) al correo del usuario
+        autenticado. Exige espera de **60 segundos** y máximo **10 códigos** por
+        cuenta y hora.
+      tags:
+        - Recuperación y cuenta
+      security:
+        - cookieSesion: []
+      responses:
+        "202":
+          description: Código de activación enviado por correo.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/AvisoActivarDosPasos"
+              example:
+                datos:
+                  correoParcial: us•••@ejemplo.test
+                  expiraEn: "2026-11-12T08:41:05-04:00"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /auth/dos-pasos/confirmar:
+    post:
+      operationId: confirmarDosPasos
+      summary: Confirmar la activación de la verificación en dos pasos
+      description: |
+        Valida el código de 6 dígitos enviado por correo, activa `dos_pasos`,
+        registra el cambio en la bitácora y envía un correo de aviso.
+      tags:
+        - Recuperación y cuenta
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoVerificarCodigo"
+            example:
+              codigo: "123456"
+      responses:
+        "204":
+          description: Verificación en dos pasos activada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /auth/dos-pasos/desactivar:
+    post:
+      operationId: desactivarDosPasos
+      summary: Desactivar la verificación en dos pasos de la cuenta actual
+      description: |
+        Desactiva `dos_pasos` tras comprobar la contraseña actual. Rechaza con
+        `409` si el administrador exige la verificación en la cuenta.
+      tags:
+        - Recuperación y cuenta
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoDesactivarDosPasos"
+            example:
+              contrasena: ContrasenaDeEjemplo2026!
+      responses:
+        "204":
+          description: Verificación en dos pasos desactivada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
   # <<< sesion-recuperacion <<<
 
   # >>> sesion-cuenta (dueño: C) >>>
@@ -1999,6 +2243,9 @@ paths:
                   permisos:
                     - avisos.gestionar
                     - eventos.gestionar
+                  dosPasos:
+                    activa: false
+                    exigida: false
                   fechaUltimoAcceso: "2026-12-04T10:00:00-04:00"
                   sesionExpiraEn: "2026-12-04T18:00:00-04:00"
         "400":
@@ -3623,6 +3870,7 @@ components:
         - rol
         - sede
         - permisos
+        - dosPasos
         - fechaUltimoAcceso
         - sesionExpiraEn
       properties:
@@ -3651,6 +3899,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SedePadreResumida"
+        dosPasos:
+          type: object
+          required: [activa, exigida]
+          properties:
+            activa:
+              type: boolean
+            exigida:
+              type: boolean
         fechaUltimoAcceso:
           type: [string, "null"]
           format: date-time
@@ -3660,6 +3916,58 @@ components:
     # <<< sesion <<<
 
     # >>> sesion-recuperacion (dueño: B) >>>
+    AvisoVerificacionLogin:
+      type: object
+      additionalProperties: false
+      required:
+        - requiereCodigo
+        - correoParcial
+        - expiraEn
+      properties:
+        requiereCodigo:
+          type: boolean
+          const: true
+        correoParcial:
+          type: string
+        expiraEn:
+          type: string
+          format: date-time
+
+    CuerpoVerificarCodigo:
+      type: object
+      additionalProperties: false
+      required:
+        - codigo
+      properties:
+        codigo:
+          type: string
+          pattern: "^\\d{6}$"
+
+    AvisoActivarDosPasos:
+      type: object
+      additionalProperties: false
+      required:
+        - correoParcial
+        - expiraEn
+      properties:
+        correoParcial:
+          type: string
+        expiraEn:
+          type: string
+          format: date-time
+
+    CuerpoDesactivarDosPasos:
+      type: object
+      additionalProperties: false
+      required:
+        - contrasena
+      properties:
+        contrasena:
+          type: string
+          minLength: 1
+          maxLength: 200
+          writeOnly: true
+
     CuerpoRecuperarContrasena:
       type: object
       additionalProperties: false

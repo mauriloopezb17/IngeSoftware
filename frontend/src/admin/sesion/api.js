@@ -33,6 +33,28 @@ export async function iniciarSesionApi({ correo, contrasena }) {
   return datos;
 }
 
+export async function verificarCodigoLoginApi({ codigo }) {
+  const { datos } = await clienteHttp.post('/auth/login/verificar', { codigo });
+  return datos;
+}
+
+export async function reenviarCodigoLoginApi() {
+  await clienteHttp.post('/auth/login/reenviar-codigo');
+}
+
+export async function activarDosPasosApi() {
+  const { datos } = await clienteHttp.post('/auth/dos-pasos/activar');
+  return datos;
+}
+
+export async function confirmarDosPasosApi({ codigo }) {
+  await clienteHttp.post('/auth/dos-pasos/confirmar', { codigo });
+}
+
+export async function desactivarDosPasosApi({ contrasena }) {
+  await clienteHttp.post('/auth/dos-pasos/desactivar', { contrasena });
+}
+
 export async function cerrarSesionApi() {
   await clienteHttp.post('/auth/logout');
 }

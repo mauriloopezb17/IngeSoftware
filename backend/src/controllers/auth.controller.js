@@ -9,7 +9,13 @@ import {
   exigirYRegistrarPedidoRecuperacion,
 } from '../services/limiteIntentos.service.js';
 import { PROPOSITOS_TOKEN, validarEnlace } from '../services/tokensCuenta.service.js';
-import { borrarCookieSesion, establecerCookieSesion } from '../utils/sesion.js';
+import {
+  NOMBRE_COOKIE_VERIFICACION,
+  borrarCookieSesion,
+  borrarCookieVerificacion,
+  establecerCookieSesion,
+  establecerCookieVerificacion,
+} from '../utils/sesion.js';
 
 // Las respuestas traen datos de la sesión: no deben quedar en ninguna caché.
 const SIN_CACHE = 'no-store';
@@ -25,16 +31,60 @@ const esCambioFallido = (error) =>
 export async function login(req, res) {
   const { correo, contrasena } = req.validado.body;
 
-  const { token, duracionSegundos, usuario } = await conLimiteDeIntentos(
+  const resultado = await conLimiteDeIntentos(
     { ip: req.ip, correo, log: req.log },
-    () => servicio.iniciarSesion({ correo, contrasena }),
+    () => servicio.iniciarSesion({ correo, contrasena }, req.log),
     esLoginFallido,
   );
 
+  if (resultado.requiereCodigo) {
+    establecerCookieVerificacion(res, resultado.tokenVerificacion);
+    req.log.info('Inicio de sesión pendiente de código en dos pasos');
+    res.set('Cache-Control', SIN_CACHE).status(202).json({ datos: resultado.aviso });
+    return;
+  }
+
+  const { token, duracionSegundos, usuario } = resultado;
   establecerCookieSesion(res, token, duracionSegundos);
   req.log.info({ usuarioId: usuario.id }, 'Inicio de sesión');
 
   res.set('Cache-Control', SIN_CACHE).json({ datos: usuario });
+}
+
+export async function verificarCodigoLogin(req, res) {
+  const tokenVerificacion = req.cookies?.[NOMBRE_COOKIE_VERIFICACION];
+  try {
+    const { token, duracionSegundos, usuario } = await servicio.verificarCodigoLogin({
+      tokenVerificacion,
+      codigo: req.validado.body.codigo,
+      ip: req.ip,
+      log: req.log,
+    });
+
+    borrarCookieVerificacion(res);
+    establecerCookieSesion(res, token, duracionSegundos);
+    req.log.info({ usuarioId: usuario.id }, 'Inicio de sesión verificado en dos pasos');
+    res.set('Cache-Control', SIN_CACHE).json({ datos: usuario });
+  } catch (error) {
+    if (error.codigo === 'NO_AUTENTICADO') {
+      borrarCookieVerificacion(res);
+    }
+    throw error;
+  }
+}
+
+export async function reenviarCodigoLogin(req, res) {
+  const tokenVerificacion = req.cookies?.[NOMBRE_COOKIE_VERIFICACION];
+  try {
+    await servicio.reenviarCodigoLogin({ tokenVerificacion, log: req.log });
+    req.log.info('Código de verificación reenviado');
+    res.set('Cache-Control', SIN_CACHE).status(204).end();
+  } catch (error) {
+    if (error.codigo === 'NO_AUTENTICADO') {
+      borrarCookieVerificacion(res);
+    }
+    throw error;
+  }
 }
 
 // Idempotente: borra la cookie aunque no haya sesión.
@@ -110,5 +160,38 @@ export async function restablecerContrasena(req, res) {
   );
 
   req.log.info({ usuarioId }, 'Contraseña restablecida por enlace');
+  res.set('Cache-Control', SIN_CACHE).status(204).end();
+}
+
+export async function activarDosPasos(req, res) {
+  const datos = await servicio.solicitarActivarDosPasos(req.usuario.fila, req.log);
+  req.log.info({ usuarioId: req.usuario.id }, 'Código de activación en dos pasos enviado');
+  res.set('Cache-Control', SIN_CACHE).status(202).json({ datos });
+}
+
+export async function confirmarDosPasos(req, res) {
+  await servicio.confirmarActivarDosPasos(
+    { usuarioId: req.usuario.id, codigo: req.validado.body.codigo },
+    contextoDe(req),
+  );
+  req.log.info({ usuarioId: req.usuario.id }, 'Verificación en dos pasos activada');
+  res.set('Cache-Control', SIN_CACHE).status(204).end();
+}
+
+const esDesactivarFallido = (error) =>
+  error.codigo === 'VALIDACION' &&
+  error.detalles?.some((detalle) => detalle.campo === 'contrasena');
+
+export async function desactivarDosPasos(req, res) {
+  await conLimiteDeIntentos(
+    { ip: req.ip, correo: req.usuario.fila.correo, log: req.log },
+    () =>
+      servicio.desactivarDosPasos(
+        { usuarioId: req.usuario.id, contrasena: req.validado.body.contrasena },
+        contextoDe(req),
+      ),
+    esDesactivarFallido,
+  );
+  req.log.info({ usuarioId: req.usuario.id }, 'Verificación en dos pasos desactivada');
   res.set('Cache-Control', SIN_CACHE).status(204).end();
 }

@@ -222,4 +222,62 @@ describe('recuperación de contraseña por correo', () => {
       espia.mockRestore();
     }
   });
+
+  it('anula el enlace pendiente si el usuario cambia su contraseña desde su sesión', async () => {
+    const usuario = await crearUsuarioDePrueba({ rol: 'SECRETARIA' });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ correo: usuario.correo, contrasena: usuario.contrasena });
+    const cookie = login.headers['set-cookie'][0].split(';')[0];
+
+    await request(app).post('/api/auth/recuperar-contrasena').send({ correo: usuario.correo });
+    await vi.waitFor(() => {
+      expect(correosEnviados()).toHaveLength(1);
+    });
+    const token = extraerEnlace(correosEnviados()[0].texto).split('#token=')[1];
+
+    const cambio = await request(app)
+      .post('/api/auth/cambiar-contrasena')
+      .set('Cookie', cookie)
+      .send({ contrasenaActual: usuario.contrasena, contrasenaNueva: 'MiNuevaClave2026!' });
+    expect(cambio.status).toBe(204);
+
+    const validar = await request(app)
+      .post('/api/auth/restablecer-contrasena/validar')
+      .send({ token });
+    expect(validar.body).toEqual({ datos: { valido: false } });
+
+    const restablecer = await request(app)
+      .post('/api/auth/restablecer-contrasena')
+      .send({ token, contrasenaNueva: 'OtraClave2026!' });
+    expect(restablecer.status).toBe(400);
+    expect(restablecer.body.error.detalles[0].campo).toBe('token');
+  });
+
+  it('rechaza validar y restablecer si la cuenta fue desactivada después de pedir el enlace', async () => {
+    const usuario = await crearUsuarioDePrueba({ rol: 'SECRETARIA' });
+
+    await request(app).post('/api/auth/recuperar-contrasena').send({ correo: usuario.correo });
+    await vi.waitFor(() => {
+      expect(correosEnviados()).toHaveLength(1);
+    });
+    const token = extraerEnlace(correosEnviados()[0].texto).split('#token=')[1];
+
+    await consultar('UPDATE usuario SET activo = false WHERE id = $1', [usuario.id]);
+
+    const validar = await request(app)
+      .post('/api/auth/restablecer-contrasena/validar')
+      .send({ token });
+    expect(validar.status).toBe(200);
+    expect(validar.body).toEqual({ datos: { valido: false } });
+
+    const restablecer = await request(app)
+      .post('/api/auth/restablecer-contrasena')
+      .send({ token, contrasenaNueva: 'OtraClave2026!' });
+    expect(restablecer.status).toBe(400);
+    expect(restablecer.body.error.detalles[0]).toEqual({
+      campo: 'token',
+      mensaje: 'El enlace no es válido o ya venció. Pide uno nuevo.',
+    });
+  });
 });

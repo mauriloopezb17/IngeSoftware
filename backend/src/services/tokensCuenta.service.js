@@ -95,3 +95,7 @@ export async function verificarCodigo(usuarioId, proposito, codigo, dbExterno) {
   if (dbExterno) return ejecutar(dbExterno);
   return transaccion(ejecutar);
 }
+
+export function tieneCodigoActivo(usuarioId, proposito) {
+  return modelo.existeCodigoActivo(usuarioId, proposito);
+}

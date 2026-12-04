@@ -31,10 +31,14 @@ const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Intentos fallidos por correo (en el servidor real, por IP y correo, guardados en Redis).
 const fallosPorCorreo = new Map();
 const tokensRecuperacionUsados = new Set();
+const dosPasosPorCorreo = new Map();
+let verificacionPendiente = null;
 
 export function reiniciarMocksAdmin() {
   fallosPorCorreo.clear();
   tokensRecuperacionUsados.clear();
+  dosPasosPorCorreo.clear();
+  verificacionPendiente = null;
   borrarSesionMock();
   reiniciarMultimedia();
   reiniciarPublicaciones();
@@ -98,9 +102,104 @@ export const handlersAdmin = [
 
     // Los intentos exitosos no cuentan: se reinicia el contador del correo.
     fallosPorCorreo.delete(clave);
-    const sesion = crearSesion(usuario);
+    const dosPasos = dosPasosPorCorreo.get(clave) ?? { activa: false, exigida: false };
+    if (dosPasos.activa || dosPasos.exigida) {
+      verificacionPendiente = { usuario, dosPasos };
+      const [local = '', dominio = ''] = usuario.correo.split('@');
+      const correoParcial = `${local.slice(0, local.length <= 2 ? 1 : 2)}•••@${dominio}`;
+      return HttpResponse.json(
+        {
+          datos: {
+            requiereCodigo: true,
+            correoParcial,
+            expiraEn: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+          },
+        },
+        { status: 202 },
+      );
+    }
+
+    const sesion = crearSesion({ ...usuario, dosPasos });
     guardarSesionMock(sesion);
     return HttpResponse.json({ datos: sesion });
+  }),
+
+  http.post(api('/auth/login/verificar'), async ({ request }) => {
+    if (!verificacionPendiente) {
+      return error(401, 'NO_AUTENTICADO', 'El código venció. Vuelve a iniciar sesión.');
+    }
+    const cuerpo = await request.json().catch(() => null);
+    const codigo = typeof cuerpo?.codigo === 'string' ? cuerpo.codigo.trim() : '';
+    if (!/^\d{6}$/.test(codigo)) {
+      return errorDeCampo('codigo', 'Escribe el código de 6 dígitos que enviamos a tu correo.');
+    }
+    if (codigo !== '123456') {
+      return errorDeCampo('codigo', 'El código no es correcto.');
+    }
+    const { usuario, dosPasos } = verificacionPendiente;
+    verificacionPendiente = null;
+    const sesion = crearSesion({ ...usuario, dosPasos });
+    guardarSesionMock(sesion);
+    return HttpResponse.json({ datos: sesion });
+  }),
+
+  http.post(api('/auth/login/reenviar-codigo'), () => {
+    if (!verificacionPendiente) {
+      return error(401, 'NO_AUTENTICADO', 'El código venció. Vuelve a iniciar sesión.');
+    }
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post(api('/auth/dos-pasos/activar'), () => {
+    const sesion = obtenerSesionMock();
+    if (!sesion) return sinSesion();
+    if (sesion.dosPasos?.activa) {
+      return error(409, 'CONFLICTO', 'La verificación en dos pasos ya está activa en tu cuenta.');
+    }
+    const [local = '', dominio = ''] = sesion.correo.split('@');
+    return HttpResponse.json(
+      {
+        datos: {
+          correoParcial: `${local.slice(0, local.length <= 2 ? 1 : 2)}•••@${dominio}`,
+          expiraEn: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        },
+      },
+      { status: 202 },
+    );
+  }),
+
+  http.post(api('/auth/dos-pasos/confirmar'), async ({ request }) => {
+    const sesion = obtenerSesionMock();
+    if (!sesion) return sinSesion();
+    const cuerpo = await request.json().catch(() => null);
+    const codigo = typeof cuerpo?.codigo === 'string' ? cuerpo.codigo.trim() : '';
+    if (codigo !== '123456') {
+      return errorDeCampo('codigo', 'El código no es correcto.');
+    }
+    const dosPasos = { ...(sesion.dosPasos ?? { exigida: false }), activa: true };
+    dosPasosPorCorreo.set(sesion.correo.toLowerCase(), dosPasos);
+    guardarSesionMock({ ...sesion, dosPasos });
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post(api('/auth/dos-pasos/desactivar'), async ({ request }) => {
+    const sesion = obtenerSesionMock();
+    if (!sesion) return sinSesion();
+    if (sesion.dosPasos?.exigida) {
+      return error(
+        409,
+        'CONFLICTO',
+        'El administrador exige la verificación en dos pasos en tu cuenta.',
+      );
+    }
+    const cuerpo = await request.json().catch(() => null);
+    if (cuerpo?.contrasena !== CONTRASENA_DESARROLLO) {
+      return errorDeCampo('contrasena', 'La contraseña actual es incorrecta.');
+    }
+    const dosPasos = { activa: false, exigida: false };
+    dosPasosPorCorreo.set(sesion.correo.toLowerCase(), dosPasos);
+    guardarSesionMock({ ...sesion, dosPasos });
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.get(api('/auth/yo'), () => {

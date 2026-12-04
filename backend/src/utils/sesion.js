@@ -1,9 +1,13 @@
 // Token de sesión (JWT) y su cookie (docs/api/autenticacion.md, sección 1).
 // Nunca se registran en el log: el token equivale a la contraseña mientras dura la sesión.
+import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { obtenerEntorno } from '../config/entorno.js';
 
 export const NOMBRE_COOKIE_SESION = 'parroquia_sesion';
+export const NOMBRE_COOKIE_VERIFICACION = 'parroquia_verificacion';
+export const AUDIENCIA_VERIFICACION = 'verificacion-login';
+export const DURACION_VERIFICACION_SEG = 10 * 60;
 
 const ALGORITMO = 'HS256';
 const SEGUNDOS_POR_UNIDAD = { s: 1, m: 60, h: 3_600, d: 86_400 };
@@ -31,10 +35,37 @@ export function firmarToken({ id, rol, sede, iat }) {
 }
 
 // Devuelve el contenido del token si la firma y el vencimiento son válidos; si no, null.
-// Solo acepta HS256: así no sirve un token sin firma ("alg: none") ni firmado con otro algoritmo.
+// Solo acepta HS256 y rechaza tokens con "aud" (como la cookie de verificación en dos pasos).
 export function verificarToken(token) {
   try {
-    return jwt.verify(token, obtenerEntorno().jwt.secreto, { algorithms: [ALGORITMO] });
+    const payload = jwt.verify(token, obtenerEntorno().jwt.secreto, { algorithms: [ALGORITMO] });
+    if (payload && typeof payload === 'object' && 'aud' in payload) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function firmarTokenVerificacion({ id }) {
+  const { jwt: configuracion } = obtenerEntorno();
+  const token = jwt.sign({}, configuracion.secreto, {
+    algorithm: ALGORITMO,
+    subject: String(id),
+    audience: AUDIENCIA_VERIFICACION,
+    jwtid: randomUUID(),
+    expiresIn: DURACION_VERIFICACION_SEG,
+  });
+  const { exp } = jwt.decode(token);
+
+  return { token, expiraEn: new Date(exp * 1000) };
+}
+
+export function verificarTokenVerificacion(token) {
+  try {
+    return jwt.verify(token, obtenerEntorno().jwt.secreto, {
+      algorithms: [ALGORITMO],
+      audience: AUDIENCIA_VERIFICACION,
+    });
   } catch {
     return null;
   }
@@ -61,4 +92,24 @@ export function establecerCookieSesion(res, token, duracionSegundos) {
 // Max-Age=0: el navegador la borra. Los atributos deben ser los mismos con que se creó.
 export function borrarCookieSesion(res) {
   res.cookie(NOMBRE_COOKIE_SESION, '', { ...atributosCookie(), maxAge: 0 });
+}
+
+function atributosCookieVerificacion() {
+  return {
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: obtenerEntorno().esProduccion,
+    path: '/api/auth',
+  };
+}
+
+export function establecerCookieVerificacion(res, token) {
+  res.cookie(NOMBRE_COOKIE_VERIFICACION, token, {
+    ...atributosCookieVerificacion(),
+    maxAge: DURACION_VERIFICACION_SEG * 1000,
+  });
+}
+
+export function borrarCookieVerificacion(res) {
+  res.cookie(NOMBRE_COOKIE_VERIFICACION, '', { ...atributosCookieVerificacion(), maxAge: 0 });
 }

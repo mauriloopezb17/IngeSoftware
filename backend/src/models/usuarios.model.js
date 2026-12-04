@@ -13,6 +13,8 @@ const seleccionSesion = (columnasExtra = '') => `
          u.fecha_ultimo_acceso,
          -- Bloque B (ola 1): validez de sesiones
          u.sesiones_validas_desde,
+         u.dos_pasos,
+         u.dos_pasos_exigido,
          r.nombre AS rol_nombre,
          s.id     AS sede_id,
          s.nombre AS sede_nombre,
@@ -32,8 +34,8 @@ export async function buscarPorCorreo(correoEnMinusculas) {
 }
 
 // Usuario de una sesión abierta (sin el hash). Se lee de la base en cada petición.
-export async function buscarPorId(id) {
-  const { rows } = await consultar(`${seleccionSesion()} WHERE u.id = $1`, [id]);
+export async function buscarPorId(id, db = { consultar }) {
+  const { rows } = await db.consultar(`${seleccionSesion()} WHERE u.id = $1`, [id]);
   return rows[0];
 }
 
@@ -60,6 +62,10 @@ export async function cerrarSesiones(id, db = { consultar }) {
     [id, ahora],
   );
   return rows[0]?.sesiones_validas_desde;
+}
+
+export async function actualizarDosPasos(id, activa, db = { consultar }) {
+  await db.consultar('UPDATE usuario SET dos_pasos = $2 WHERE id = $1', [id, Boolean(activa)]);
 }
 
 export async function gruposAsignadosDe(usuarioId, db = { consultar }) {
