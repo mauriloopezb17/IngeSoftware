@@ -2,7 +2,7 @@
 # Contrato OpenAPI 3.1 de la API Parroquial
 # Fuente única de verdad de los endpoints (/api/...).
 #
-# CONVENCIONES DE ESTE DOCUMENTO (OLA-1 §2.2):
+# CONVENCIONES DE ESTE DOCUMENTO:
 # - Versión OpenAPI: 3.1.0. `servers: [{ url: /api }]`: las rutas van SIN `/api`
 #   (ej. `/admin/usuarios/{id}`), con parámetros de ruta entre `{llaves}`.
 # - Agrupación: cada tag pertenece a un solo grupo en `x-tagGroups` y cada
@@ -25,11 +25,15 @@
 #   datos ficticios marcados como "(de ejemplo)".
 # - Códigos de respuesta como texto (`"200"`, `"201"`, `"400"`...).
 #
-# REGLA DE BLOQUES (OLA-1 §2.4):
+# COBERTURA (backend/tests/contrato/swagger-cobertura.test.js):
+# - Toda ruta de Express está documentada aquí y aquí no hay rutas que Express
+#   no tenga. No hay excepciones: una ruta nueva se documenta en el mismo commit.
+#
+# REGLA DE BLOQUES:
 # - En `paths` y `components.schemas` cada bloque está delimitado por
-#   `# >>> nombre (dueño) >>>` y `# <<< nombre <<<`.
-# - Edita ÚNICAMENTE dentro del bloque asignado a tu ola/rama. No reordenes ni
-#   reformatees bloques ajenos.
+#   `# >>> nombre (dueño) >>>` y `# <<< nombre <<<`, uno por área del sistema.
+# - Documenta cada ruta dentro del bloque de su área. No reordenes ni
+#   reformatees los demás bloques.
 # ==============================================================================
 
 openapi: 3.1.0
