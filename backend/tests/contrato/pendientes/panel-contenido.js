@@ -1,12 +1,5 @@
 // Rutas del panel de contenido (§1-§7) pendientes de documentar en swagger.yaml (dueño: A en ola 2).
 export default [
-  'GET /admin/catalogos',
-  'POST /admin/multimedia',
-  'GET /admin/multimedia',
-  'GET /admin/multimedia/exportar',
-  'GET /admin/multimedia/{id}',
-  'PATCH /admin/multimedia/{id}',
-  'DELETE /admin/multimedia/{id}',
   'GET /admin/publicaciones',
   'GET /admin/publicaciones/exportar',
   'GET /admin/publicaciones/{id}',
