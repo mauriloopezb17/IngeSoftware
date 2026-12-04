@@ -32,8 +32,8 @@ export async function buscarPorCorreo(correoEnMinusculas) {
 }
 
 // Usuario de una sesión abierta (sin el hash). Se lee de la base en cada petición.
-export async function buscarPorId(id) {
-  const { rows } = await consultar(`${seleccionSesion()} WHERE u.id = $1`, [id]);
+export async function buscarPorId(id, db = { consultar }) {
+  const { rows } = await db.consultar(`${seleccionSesion()} WHERE u.id = $1`, [id]);
   return rows[0];
 }
 

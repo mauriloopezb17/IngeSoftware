@@ -104,6 +104,7 @@ export async function cambiarContrasena(
   const sesionesValidasDesde = await transaccion(async (db) => {
     await usuarios.actualizarContrasena(usuarioId, hashNuevo, db);
     const desde = await usuarios.cerrarSesiones(usuarioId, db);
+    await tokensCuentaModel.anularTodosActivos(usuarioId, db);
     await registrarCambio(db, contexto, {
       entidad: 'usuario',
       entidadId: usuarioId,
@@ -197,7 +198,8 @@ export async function restablecerContrasenaPorEnlace(
 
   const usuarioId = await transaccion(async (db) => {
     const id = await consumirEnlace(token, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA, db);
-    if (!id) {
+    const usuario = id ? await usuarios.buscarPorId(id, db) : null;
+    if (!id || !usuario?.activo) {
       throw ErrorApp.validacion(undefined, [
         { campo: 'token', mensaje: 'El enlace no es válido o ya venció. Pide uno nuevo.' },
       ]);
@@ -206,7 +208,7 @@ export async function restablecerContrasenaPorEnlace(
     const hashActual = await usuarios.obtenerHashContrasena(id, db);
     await usuarios.actualizarContrasena(id, hashNuevo, db);
     await usuarios.cerrarSesiones(id, db);
-    await tokensCuentaModel.anularActivos(id, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA, db);
+    await tokensCuentaModel.anularTodosActivos(id, db);
     await registrarCambio(
       db,
       { ...contexto, usuarioId: contexto.usuarioId ?? id },
