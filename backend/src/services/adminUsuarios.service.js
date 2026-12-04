@@ -19,12 +19,6 @@ import { PROPOSITOS_TOKEN, crearEnlace } from './tokensCuenta.service.js';
 const DURACION_INVITACION_SEG = 72 * 60 * 60;
 const DURACION_ENLACE_RECUPERACION_SEG = 30 * 60;
 
-async function anularTodosLosTokens(usuarioId, db) {
-  for (const proposito of Object.values(PROPOSITOS_TOKEN)) {
-    await tokensCuentaModel.anularActivos(usuarioId, proposito, db);
-  }
-}
-
 function exigirCorreoHabilitado() {
   if (obtenerEntorno().correo.transporte === 'desactivado') {
     throw ErrorApp.servicioNoDisponible('El envío de correos no está configurado.');
@@ -341,7 +335,7 @@ export async function actualizarUsuario(usuarioActual, id, datos, contexto) {
         datos.correo.toLowerCase() !== anteriorConRol.correo.toLowerCase();
       const desactivado = anteriorConRol.activo && activoFinal === false;
       if (cambioCorreo || desactivado) {
-        await anularTodosLosTokens(id, db);
+        await tokensCuentaModel.anularTodosActivos(id, db);
       }
 
       await registrarCambio(db, contexto, {
@@ -368,7 +362,7 @@ export async function restablecerContrasena(id, contrasenaNueva, contexto) {
   await transaccion(async (db) => {
     await modelo.actualizarContrasena(id, hashNuevo, db);
     await modelo.cerrarSesiones(id, db);
-    await anularTodosLosTokens(id, db);
+    await tokensCuentaModel.anularTodosActivos(id, db);
     await registrarCambio(db, contexto, {
       entidad: 'usuario',
       entidadId: id,
