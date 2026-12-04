@@ -25,6 +25,21 @@ describe('MarkdownBasico', () => {
     expect(screen.getByText('Validación')).toBeInTheDocument();
   });
 
+  it('une las líneas con sangría al elemento de la lista y deja fuera el párrafo que sigue', () => {
+    const md = ['- Fechas con zona horaria', '  (`America/La_Paz`), en ISO 8601.', '- Segundo punto', 'Párrafo aparte.'].join(
+      '
+',
+    );
+    render(<MarkdownBasico contenido={md} />);
+
+    const elementos = screen.getAllByRole('listitem');
+    expect(elementos.map((el) => el.textContent)).toEqual([
+      'Fechas con zona horaria (America/La_Paz), en ISO 8601.',
+      'Segundo punto',
+    ]);
+    expect(screen.getByText('Párrafo aparte.').closest('li')).toBeNull();
+  });
+
   it('acepta solo enlaces http(s) con rel="noopener noreferrer" y bloquea esquemas inseguros', () => {
     const md = 'Visita [el sitio](https://ejemplo.org) o [peligro](javascript:alert(1)).';
     render(<MarkdownBasico contenido={md} />);

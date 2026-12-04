@@ -1,4 +1,4 @@
-// Renderizador mínimo de Markdown permitido en OLA-1 §2.2.
+// Renderizador mínimo de Markdown para las descripciones de docs/api/swagger.yaml.
 // Produce elementos de React sin usar dangerouslySetInnerHTML y solo acepta enlaces http(s).
 
 const REGEX_INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
@@ -112,8 +112,14 @@ export default function MarkdownBasico({ contenido, className = '' }) {
     if (recortada.startsWith('- ')) {
       const elementos = [];
       while (i < lineas.length && lineas[i].trim().startsWith('- ')) {
-        elementos.push(lineas[i].trim().slice(2));
+        const partes = [lineas[i].trim().slice(2)];
         i += 1;
+        // Una línea con sangría que no abre otro elemento es la continuación del actual.
+        while (i < lineas.length && /^\s+\S/.test(lineas[i]) && !lineas[i].trim().startsWith('- ')) {
+          partes.push(lineas[i].trim());
+          i += 1;
+        }
+        elementos.push(partes.join(' '));
       }
       bloques.push({ tipo: 'lista', elementos });
       continue;
