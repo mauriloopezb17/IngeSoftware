@@ -1,5 +1,6 @@
 // Punto de entrada del panel CMS (/admin/*). Se carga de forma diferida:
 // el portal público no descarga este código. Las rutas son relativas a /admin.
+import { Suspense, lazy } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Navigate, Route, Routes } from 'react-router';
 
@@ -20,6 +21,8 @@ import { SECCIONES } from './rutas.js';
 import { SesionProvider } from './sesion/SesionProvider.jsx';
 import { ProveedorToasts } from './ui/index.js';
 
+const DocumentacionApi = lazy(() => import('./documentacion/DocumentacionApi.jsx'));
+
 // Secciones que ya tienen su pantalla; el resto muestra la pantalla provisional.
 // Cada área registra las suyas en su propio archivo.
 //
@@ -28,6 +31,13 @@ import { ProveedorToasts } from './ui/index.js';
 // que responde en la raíz y da «no encontrada» en cualquier otra ruta.
 const PANTALLAS = {
   multimedia: <SeccionSimple><Multimedia /></SeccionSimple>,
+  documentacion: (
+    <SeccionSimple>
+      <Suspense fallback={<div role="status" className="py-6 text-sm text-muted">Cargando documentación de la API…</div>}>
+        <DocumentacionApi />
+      </Suspense>
+    </SeccionSimple>
+  ),
   ...pantallasPublicaciones,
   ...pantallasContenido,
 };

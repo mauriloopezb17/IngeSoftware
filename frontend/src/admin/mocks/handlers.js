@@ -17,6 +17,7 @@ import {
 } from './multimediaMock.js';
 import { handlersPublicaciones } from './publicacionesHandlers.js';
 import { handlersProclamas, reiniciarProclamas } from './proclamasMock.js';
+import { handlersDocumentacion } from './documentacionMock.js';
 import { reiniciarPublicaciones } from './publicacionesMock.js';
 import { borrarSesionMock, guardarSesionMock, obtenerSesionMock } from './sesionMock.js';
 import { CONTRASENA_DESARROLLO, crearSesion, usuariosSeed } from './usuarios.js';
@@ -300,4 +301,7 @@ export const handlersAdmin = [
 
   // ---- Boletines (docs/api/admin.md §11) ----
   ...handlersBoletines,
+
+  // ---- Documentación de la API (OLA-1 §2.1) ----
+  ...handlersDocumentacion,
 ];

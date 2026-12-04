@@ -42,6 +42,7 @@ export const usuariosSeed = [
       'paginas.gestionar',
       'usuarios.gestionar',
       'bitacora.ver',
+      'documentacion.ver',
       'publicaciones.exportar',
       'eventos.exportar',
       'boletines.exportar',
