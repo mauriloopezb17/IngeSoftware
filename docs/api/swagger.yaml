@@ -3554,6 +3554,1037 @@ paths:
           $ref: "#/components/responses/NoEncontrado"
         "409":
           $ref: "#/components/responses/Conflicto"
+
+  /admin/boletines:
+    get:
+      operationId: listarBoletinesAdmin
+      summary: Listar boletines parroquiales del panel
+      description: Lista los boletines en PDF de la sede (o de todas si es Administrador).
+      tags: [Boletines]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+        - $ref: "#/components/parameters/Buscar"
+        - name: sede
+          in: query
+          required: false
+          description: Filtrar por slug de sede (solo Administrador).
+          schema:
+            type: string
+        - name: anio
+          in: query
+          required: false
+          description: Filtrar por año del periodo (1900 a 2100).
+          schema:
+            type: integer
+            minimum: 1900
+            maximum: 2100
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [periodo, -periodo, fechaPublicacion, -fechaPublicacion]
+            default: -periodo
+      responses:
+        "200":
+          description: Listado paginado de boletines.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BoletinAdmin"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 5
+                    titulo: Boletín mensual (de ejemplo)
+                    periodo: "2026-11-01"
+                    fechaPublicacion: "2026-11-01T08:00:00-04:00"
+                    archivo:
+                      id: 40
+                      url: /media/seed/boletin-ejemplo.pdf
+                      nombreOriginal: boletin-noviembre.pdf
+                      tipoMime: application/pdf
+                      tamanoBytes: 512000
+                    portada: null
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    post:
+      operationId: crearBoletinAdmin
+      summary: Publicar un nuevo boletín PDF
+      description: Registra un boletín mensual asociando un PDF (y portada opcional) de la biblioteca.
+      tags: [Boletines]
+      security:
+        - cookieSesion: []
+      x-permisos: [boletines.gestionar]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearBoletin"
+            example:
+              titulo: Boletín de noviembre (de ejemplo)
+              periodo: "2026-11"
+              archivoId: 40
+              portadaId: null
+      responses:
+        "201":
+          description: Boletín publicado.
+          headers:
+            Location:
+              description: Ruta del boletín creado.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/BoletinAdmin"
+              example:
+                datos:
+                  id: 5
+                  titulo: Boletín de noviembre (de ejemplo)
+                  periodo: "2026-11-01"
+                  fechaPublicacion: "2026-11-01T08:00:00-04:00"
+                  archivo:
+                    id: 40
+                    url: /media/seed/boletin-ejemplo.pdf
+                    nombreOriginal: boletin-noviembre.pdf
+                    tipoMime: application/pdf
+                    tamanoBytes: 512000
+                  portada: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/boletines/exportar:
+    get:
+      operationId: exportarBoletinesAdmin
+      summary: Exportar boletines a CSV
+      description: Exporta los boletines filtrados en formato CSV UTF-8 con BOM.
+      tags: [Boletines]
+      security:
+        - cookieSesion: []
+      x-permisos: [boletines.exportar]
+      parameters:
+        - $ref: "#/components/parameters/Buscar"
+        - name: sede
+          in: query
+          required: false
+          description: Filtrar por slug de sede (solo Administrador).
+          schema:
+            type: string
+        - name: anio
+          in: query
+          required: false
+          description: Filtrar por año del periodo (1900 a 2100).
+          schema:
+            type: integer
+            minimum: 1900
+            maximum: 2100
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [periodo, -periodo, fechaPublicacion, -fechaPublicacion]
+            default: -periodo
+      responses:
+        "200":
+          description: Archivo CSV con el listado de boletines.
+          headers:
+            Content-Disposition:
+              description: Nombre sugerido para la descarga.
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: "ID,Título,Periodo\n5,\"Boletín mensual (de ejemplo)\",2026-11-01"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/boletines/{id}:
+    get:
+      operationId: obtenerBoletinAdmin
+      summary: Obtener detalle de un boletín
+      description: Devuelve los datos del boletín indicado si pertenece a la sede del usuario.
+      tags: [Boletines]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle del boletín.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/BoletinAdmin"
+              example:
+                datos:
+                  id: 5
+                  titulo: Boletín mensual (de ejemplo)
+                  periodo: "2026-11-01"
+                  fechaPublicacion: "2026-11-01T08:00:00-04:00"
+                  archivo:
+                    id: 40
+                    url: /media/seed/boletin-ejemplo.pdf
+                    nombreOriginal: boletin-noviembre.pdf
+                    tipoMime: application/pdf
+                    tamanoBytes: 512000
+                  portada: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    patch:
+      operationId: editarBoletinAdmin
+      summary: Actualizar un boletín parroquial
+      description: Modifica título, periodo, PDF o portada de un boletín existente.
+      tags: [Boletines]
+      security:
+        - cookieSesion: []
+      x-permisos: [boletines.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarBoletin"
+            example:
+              titulo: Boletín actualizado (de ejemplo)
+      responses:
+        "200":
+          description: Boletín actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/BoletinAdmin"
+              example:
+                datos:
+                  id: 5
+                  titulo: Boletín actualizado (de ejemplo)
+                  periodo: "2026-11-01"
+                  fechaPublicacion: "2026-11-01T08:00:00-04:00"
+                  archivo:
+                    id: 40
+                    url: /media/seed/boletin-ejemplo.pdf
+                    nombreOriginal: boletin-noviembre.pdf
+                    tipoMime: application/pdf
+                    tamanoBytes: 512000
+                  portada: null
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+    delete:
+      operationId: eliminarBoletinAdmin
+      summary: Eliminar un boletín parroquial
+      description: Elimina un boletín de la sede.
+      tags: [Boletines]
+      security:
+        - cookieSesion: []
+      x-permisos: [boletines.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Boletín eliminado.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/paginas:
+    get:
+      operationId: listarPaginasAdmin
+      summary: Listar páginas institucionales del panel
+      description: Lista las páginas de la sede (o de todas si es Administrador) sin sus bloques.
+      tags: [Páginas]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina100"
+        - $ref: "#/components/parameters/Buscar"
+        - name: sede
+          in: query
+          required: false
+          description: Filtrar por slug de sede (solo Administrador).
+          schema:
+            type: string
+        - name: estado
+          in: query
+          required: false
+          description: Estados separados por comas (BORRADOR, PUBLICADO, ARCHIVADO).
+          schema:
+            type: string
+        - name: mostrarEnMenu
+          in: query
+          required: false
+          description: Filtrar por visibilidad en el menú del portal.
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [ordenMenu, -ordenMenu, titulo, -titulo, fechaCreacion, -fechaCreacion]
+            default: ordenMenu
+      responses:
+        "200":
+          description: Listado paginado de páginas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PaginaAdmin"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 2
+                    sede:
+                      id: 1
+                      nombre: Parroquia Señor de la Exaltación
+                      slug: senor-de-la-exaltacion
+                    estado:
+                      codigo: PUBLICADO
+                      nombre: Publicado
+                    slug: nosotros
+                    titulo: Quiénes somos (de ejemplo)
+                    descripcionSeo: Historia y comunidad parroquial de ejemplo.
+                    paginaPadre: null
+                    mostrarEnMenu: true
+                    ordenMenu: 1
+                    creadoPor:
+                      id: 1
+                      nombreCompleto: Administrador (desarrollo)
+                    actualizadoPor: null
+                    fechaCreacion: "2026-11-01T08:00:00-04:00"
+                    fechaActualizacion: "2026-11-01T08:00:00-04:00"
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+    post:
+      operationId: crearPaginaAdmin
+      summary: Crear una página institucional
+      description: Crea una página en la sede del usuario (profundidad máxima de árbol de 3 niveles).
+      tags: [Páginas]
+      security:
+        - cookieSesion: []
+      x-permisos: [paginas.gestionar]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearPagina"
+            example:
+              titulo: Pastoral familiar (de ejemplo)
+              descripcionSeo: Información de ejemplo sobre la pastoral familiar.
+              mostrarEnMenu: true
+              ordenMenu: 3
+              estado: BORRADOR
+      responses:
+        "201":
+          description: Página creada.
+          headers:
+            Location:
+              description: Ruta de la página creada.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PaginaAdmin"
+              example:
+                datos:
+                  id: 6
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  slug: pastoral-familiar-de-ejemplo
+                  titulo: Pastoral familiar (de ejemplo)
+                  descripcionSeo: Información de ejemplo sobre la pastoral familiar.
+                  paginaPadre: null
+                  mostrarEnMenu: true
+                  ordenMenu: 3
+                  creadoPor:
+                    id: 1
+                    nombreCompleto: Administrador (desarrollo)
+                  actualizadoPor: null
+                  fechaCreacion: "2026-11-12T10:00:00-04:00"
+                  fechaActualizacion: "2026-11-12T10:00:00-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/paginas/exportar:
+    get:
+      operationId: exportarPaginasAdmin
+      summary: Exportar páginas institucionales a CSV
+      description: Exporta las páginas filtradas en formato CSV UTF-8 con BOM.
+      tags: [Páginas]
+      security:
+        - cookieSesion: []
+      x-permisos: [paginas.exportar]
+      parameters:
+        - $ref: "#/components/parameters/Buscar"
+        - name: sede
+          in: query
+          required: false
+          description: Filtrar por slug de sede (solo Administrador).
+          schema:
+            type: string
+        - name: estado
+          in: query
+          required: false
+          description: Estados separados por comas (BORRADOR, PUBLICADO, ARCHIVADO).
+          schema:
+            type: string
+        - name: mostrarEnMenu
+          in: query
+          required: false
+          description: Filtrar por visibilidad en el menú del portal.
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [ordenMenu, -ordenMenu, titulo, -titulo, fechaCreacion, -fechaCreacion]
+            default: ordenMenu
+      responses:
+        "200":
+          description: Archivo CSV con el listado de páginas.
+          headers:
+            Content-Disposition:
+              description: Nombre sugerido para la descarga.
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: "ID,Título,Slug,Estado\n2,\"Quiénes somos (de ejemplo)\",nosotros,Publicado"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/paginas/{id}:
+    get:
+      operationId: obtenerPaginaAdmin
+      summary: Obtener detalle de una página con sus bloques
+      description: Devuelve los metadatos de la página y la lista ordenada de sus bloques.
+      tags: [Páginas]
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle de la página con bloques.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PaginaDetalleAdmin"
+              example:
+                datos:
+                  id: 2
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  estado:
+                    codigo: PUBLICADO
+                    nombre: Publicado
+                  slug: nosotros
+                  titulo: Quiénes somos (de ejemplo)
+                  descripcionSeo: Historia y comunidad parroquial de ejemplo.
+                  paginaPadre: null
+                  mostrarEnMenu: true
+                  ordenMenu: 1
+                  creadoPor:
+                    id: 1
+                    nombreCompleto: Administrador (desarrollo)
+                  actualizadoPor: null
+                  fechaCreacion: "2026-11-01T08:00:00-04:00"
+                  fechaActualizacion: "2026-11-01T08:00:00-04:00"
+                  bloques:
+                    - id: 10
+                      tipo: cita
+                      orden: 1
+                      visible: true
+                      contenido:
+                        texto: Frase de ejemplo.
+                        autor: Parroquia de ejemplo
+                      fechaActualizacion: "2026-11-01T08:00:00-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    patch:
+      operationId: editarPaginaAdmin
+      summary: Actualizar una página institucional
+      description: Modifica título, slug, descripción SEO, jerarquía, visibilidad en menú o estado.
+      tags: [Páginas]
+      security:
+        - cookieSesion: []
+      x-permisos: [paginas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarPagina"
+            example:
+              titulo: Quiénes somos actualizado (de ejemplo)
+              estado: PUBLICADO
+      responses:
+        "200":
+          description: Página actualizada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PaginaDetalleAdmin"
+              example:
+                datos:
+                  id: 2
+                  sede:
+                    id: 1
+                    nombre: Parroquia Señor de la Exaltación
+                    slug: senor-de-la-exaltacion
+                  estado:
+                    codigo: PUBLICADO
+                    nombre: Publicado
+                  slug: nosotros
+                  titulo: Quiénes somos actualizado (de ejemplo)
+                  descripcionSeo: Historia y comunidad parroquial de ejemplo.
+                  paginaPadre: null
+                  mostrarEnMenu: true
+                  ordenMenu: 1
+                  creadoPor:
+                    id: 1
+                    nombreCompleto: Administrador (desarrollo)
+                  actualizadoPor:
+                    id: 1
+                    nombreCompleto: Administrador (desarrollo)
+                  fechaCreacion: "2026-11-01T08:00:00-04:00"
+                  fechaActualizacion: "2026-11-12T10:30:00-04:00"
+                  bloques: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+    delete:
+      operationId: eliminarPaginaAdmin
+      summary: Eliminar una página institucional
+      description: Elimina una página si no es una página protegida (`inicio`, `nosotros`) ni tiene subpáginas.
+      tags: [Páginas]
+      security:
+        - cookieSesion: []
+      x-permisos: [paginas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Página eliminada.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/paginas/{id}/bloques:
+    post:
+      operationId: agregarBloquePaginaAdmin
+      summary: Agregar un bloque a una página
+      description: Agrega un bloque al final de la página validando su `contenido` con el esquema del tipo de bloque.
+      tags: [Páginas]
+      security:
+        - cookieSesion: []
+      x-permisos: [paginas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearBloque"
+            example:
+              tipo: cita
+              contenido:
+                texto: Frase de ejemplo para la página.
+                autor: Parroquia de ejemplo
+              visible: true
+      responses:
+        "201":
+          description: Bloque agregado.
+          headers:
+            Location:
+              description: Ruta del bloque creado.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/BloquePaginaAdmin"
+              example:
+                datos:
+                  id: 10
+                  tipo: cita
+                  orden: 1
+                  visible: true
+                  contenido:
+                    texto: Frase de ejemplo para la página.
+                    autor: Parroquia de ejemplo
+                  fechaActualizacion: "2026-11-12T10:30:00-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/paginas/{id}/bloques/reordenar:
+    post:
+      operationId: reordenarBloquesPaginaAdmin
+      summary: Reordenar los bloques de una página
+      description: Recibe todos los ids de los bloques de la página en el nuevo orden.
+      tags: [Páginas]
+      security:
+        - cookieSesion: []
+      x-permisos: [paginas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoReordenarBloques"
+            example:
+              ids: [12, 10, 11]
+      responses:
+        "200":
+          description: Lista de bloques reordenada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BloquePaginaAdmin"
+              example:
+                datos: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/paginas/{id}/bloques/{bloqueId}:
+    patch:
+      operationId: editarBloquePaginaAdmin
+      summary: Actualizar un bloque de una página
+      description: Modifica el contenido o la visibilidad de un bloque existente (el tipo no se puede cambiar).
+      tags: [Páginas]
+      security:
+        - cookieSesion: []
+      x-permisos: [paginas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+        - name: bloqueId
+          in: path
+          required: true
+          description: Identificador del bloque.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarBloque"
+            example:
+              visible: false
+      responses:
+        "200":
+          description: Bloque actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/BloquePaginaAdmin"
+              example:
+                datos:
+                  id: 10
+                  tipo: cita
+                  orden: 1
+                  visible: false
+                  contenido:
+                    texto: Frase de ejemplo para la página.
+                    autor: Parroquia de ejemplo
+                  fechaActualizacion: "2026-11-12T10:35:00-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+    delete:
+      operationId: eliminarBloquePaginaAdmin
+      summary: Eliminar un bloque de una página
+      description: Elimina el bloque indicado de la página.
+      tags: [Páginas]
+      security:
+        - cookieSesion: []
+      x-permisos: [paginas.gestionar]
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+        - name: bloqueId
+          in: path
+          required: true
+          description: Identificador del bloque.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Bloque eliminado.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+  /admin/bitacora:
+    get:
+      operationId: listarBitacoraAdmin
+      summary: Consultar la bitácora de cambios del panel
+      description: Lista los registros de auditoría del panel con filtros por entidad, usuario, acción y rango de fechas.
+      tags: [Bitácora]
+      security:
+        - cookieSesion: []
+      x-permisos: [bitacora.ver]
+      parameters:
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+        - name: entidad
+          in: query
+          required: false
+          description: Nombre de la tabla auditada (minúsculas y guiones bajos).
+          schema:
+            type: string
+            pattern: "^[a-z_]{1,60}$"
+        - name: entidadId
+          in: query
+          required: false
+          description: Identificador del registro auditado.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 40
+        - name: usuario
+          in: query
+          required: false
+          description: Identificador numérico del usuario que realizó el cambio.
+          schema:
+            type: integer
+            minimum: 1
+        - name: accion
+          in: query
+          required: false
+          description: Tipo de acción registrada.
+          schema:
+            type: string
+            enum: [INSERT, UPDATE, DELETE, EXPORT, VIEW]
+        - name: desde
+          in: query
+          required: false
+          description: Fecha inicial (AAAA-MM-DD).
+          schema:
+            type: string
+            format: date
+        - name: hasta
+          in: query
+          required: false
+          description: Fecha final (AAAA-MM-DD, igual o posterior a `desde`).
+          schema:
+            type: string
+            format: date
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [fecha, -fecha]
+            default: -fecha
+      responses:
+        "200":
+          description: Listado paginado de la bitácora.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RegistroBitacoraAdmin"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 101
+                    usuario:
+                      id: 1
+                      nombreCompleto: Administrador (desarrollo)
+                    entidad: pagina
+                    entidadId: "2"
+                    accion: UPDATE
+                    datosAnteriores:
+                      titulo: Título anterior (de ejemplo)
+                    datosNuevos:
+                      titulo: Título nuevo (de ejemplo)
+                    direccionIp: 127.0.0.1
+                    fecha: "2026-11-12T10:30:00-04:00"
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+  /admin/bitacora/exportar:
+    get:
+      operationId: exportarBitacoraAdmin
+      summary: Exportar bitácora de cambios a CSV
+      description: Exporta los registros filtrados de la bitácora en formato CSV UTF-8 con BOM.
+      tags: [Bitácora]
+      security:
+        - cookieSesion: []
+      x-permisos: [bitacora.ver, bitacora.exportar]
+      parameters:
+        - name: entidad
+          in: query
+          required: false
+          description: Nombre de la tabla auditada (minúsculas y guiones bajos).
+          schema:
+            type: string
+            pattern: "^[a-z_]{1,60}$"
+        - name: entidadId
+          in: query
+          required: false
+          description: Identificador del registro auditado.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 40
+        - name: usuario
+          in: query
+          required: false
+          description: Identificador numérico del usuario que realizó el cambio.
+          schema:
+            type: integer
+            minimum: 1
+        - name: accion
+          in: query
+          required: false
+          description: Tipo de acción registrada.
+          schema:
+            type: string
+            enum: [INSERT, UPDATE, DELETE, EXPORT, VIEW]
+        - name: desde
+          in: query
+          required: false
+          description: Fecha inicial (AAAA-MM-DD).
+          schema:
+            type: string
+            format: date
+        - name: hasta
+          in: query
+          required: false
+          description: Fecha final (AAAA-MM-DD, igual o posterior a `desde`).
+          schema:
+            type: string
+            format: date
+        - name: orden
+          in: query
+          required: false
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+            enum: [fecha, -fecha]
+            default: -fecha
+      responses:
+        "200":
+          description: Archivo CSV con los registros de bitácora.
+          headers:
+            Content-Disposition:
+              description: Nombre sugerido para la descarga.
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: "ID,Entidad,Acción,Fecha\n101,pagina,UPDATE,2026-11-12T10:30:00-04:00"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
   # <<< panel-administracion <<<
 
   # >>> panel-usuarios (dueño: C) >>>
@@ -5368,6 +6399,291 @@ components:
           oneOf:
             - $ref: "#/components/schemas/DetalleProclamaEntrada"
             - type: "null"
+
+    BoletinAdmin:
+      type: object
+      required: [id, titulo, periodo, fechaPublicacion, archivo, portada]
+      properties:
+        id:
+          type: integer
+        titulo:
+          type: string
+        periodo:
+          type: string
+          format: date
+        fechaPublicacion:
+          type: string
+          format: date-time
+        archivo:
+          $ref: "#/components/schemas/ArchivoAdjunto"
+        portada:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+
+    CuerpoCrearBoletin:
+      type: object
+      required: [titulo, periodo, archivoId]
+      additionalProperties: false
+      properties:
+        sedeId:
+          type: integer
+          minimum: 1
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 150
+        periodo:
+          type: string
+          pattern: "^(19|20|21)\\d{2}-(0[1-9]|1[0-2])$"
+        archivoId:
+          type: integer
+          minimum: 1
+        portadaId:
+          type: [integer, "null"]
+          minimum: 1
+
+    CuerpoEditarBoletin:
+      type: object
+      additionalProperties: false
+      properties:
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 150
+        periodo:
+          type: string
+          pattern: "^(19|20|21)\\d{2}-(0[1-9]|1[0-2])$"
+        archivoId:
+          type: integer
+          minimum: 1
+        portadaId:
+          type: [integer, "null"]
+          minimum: 1
+
+    UsuarioResumidoAdmin:
+      type: object
+      required: [id, nombreCompleto]
+      properties:
+        id:
+          type: integer
+        nombreCompleto:
+          type: string
+
+    BloquePaginaAdmin:
+      type: object
+      required: [id, tipo, orden, visible, contenido, fechaActualizacion]
+      properties:
+        id:
+          type: integer
+        tipo:
+          type: string
+        orden:
+          type: integer
+        visible:
+          type: boolean
+        contenido:
+          type: object
+          additionalProperties: true
+        fechaActualizacion:
+          type: string
+          format: date-time
+
+    PaginaAdmin:
+      type: object
+      required:
+        [
+          id,
+          sede,
+          estado,
+          slug,
+          titulo,
+          descripcionSeo,
+          paginaPadre,
+          mostrarEnMenu,
+          ordenMenu,
+          creadoPor,
+          actualizadoPor,
+          fechaCreacion,
+          fechaActualizacion,
+        ]
+      properties:
+        id:
+          type: integer
+        sede:
+          $ref: "#/components/schemas/SedePadreResumida"
+        estado:
+          $ref: "#/components/schemas/Enumeracion"
+        slug:
+          type: string
+        titulo:
+          type: string
+        descripcionSeo:
+          type: [string, "null"]
+        paginaPadre:
+          type: [object, "null"]
+          additionalProperties: true
+        mostrarEnMenu:
+          type: boolean
+        ordenMenu:
+          type: integer
+        creadoPor:
+          oneOf:
+            - $ref: "#/components/schemas/UsuarioResumidoAdmin"
+            - type: "null"
+        actualizadoPor:
+          oneOf:
+            - $ref: "#/components/schemas/UsuarioResumidoAdmin"
+            - type: "null"
+        fechaCreacion:
+          type: string
+          format: date-time
+        fechaActualizacion:
+          type: string
+          format: date-time
+
+    PaginaDetalleAdmin:
+      allOf:
+        - $ref: "#/components/schemas/PaginaAdmin"
+        - type: object
+          required: [bloques]
+          properties:
+            bloques:
+              type: array
+              items:
+                $ref: "#/components/schemas/BloquePaginaAdmin"
+
+    CuerpoCrearPagina:
+      type: object
+      required: [titulo]
+      additionalProperties: false
+      properties:
+        sedeId:
+          type: integer
+          minimum: 1
+        slug:
+          type: [string, "null"]
+          maxLength: 120
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 160
+        descripcionSeo:
+          type: [string, "null"]
+          maxLength: 300
+        paginaPadreId:
+          type: [integer, "null"]
+          minimum: 1
+        mostrarEnMenu:
+          type: boolean
+          default: false
+        ordenMenu:
+          type: integer
+          minimum: 0
+          maximum: 32767
+          default: 0
+        estado:
+          type: string
+          enum: [BORRADOR, PUBLICADO, ARCHIVADO]
+          default: BORRADOR
+
+    CuerpoEditarPagina:
+      type: object
+      additionalProperties: false
+      properties:
+        slug:
+          type: [string, "null"]
+          maxLength: 120
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 160
+        descripcionSeo:
+          type: [string, "null"]
+          maxLength: 300
+        paginaPadreId:
+          type: [integer, "null"]
+          minimum: 1
+        mostrarEnMenu:
+          type: boolean
+        ordenMenu:
+          type: integer
+          minimum: 0
+          maximum: 32767
+        estado:
+          type: string
+          enum: [BORRADOR, PUBLICADO, ARCHIVADO]
+
+    CuerpoCrearBloque:
+      type: object
+      required: [tipo, contenido]
+      additionalProperties: false
+      properties:
+        tipo:
+          type: string
+          minLength: 1
+          maxLength: 40
+        contenido:
+          type: object
+          additionalProperties: true
+        visible:
+          type: boolean
+          default: true
+
+    CuerpoEditarBloque:
+      type: object
+      additionalProperties: false
+      properties:
+        tipo:
+          not: {}
+          description: El tipo de bloque no se puede cambiar.
+        contenido:
+          type: object
+          additionalProperties: true
+        visible:
+          type: boolean
+
+    CuerpoReordenarBloques:
+      type: object
+      required: [ids]
+      additionalProperties: false
+      properties:
+        ids:
+          type: array
+          maxItems: 500
+          items:
+            type: integer
+            minimum: 1
+
+    RegistroBitacoraAdmin:
+      type: object
+      required:
+        [id, usuario, entidad, entidadId, accion, datosAnteriores, datosNuevos, direccionIp, fecha]
+      properties:
+        id:
+          type: integer
+        usuario:
+          oneOf:
+            - $ref: "#/components/schemas/UsuarioResumidoAdmin"
+            - type: "null"
+        entidad:
+          type: string
+        entidadId:
+          type: [string, "null"]
+        accion:
+          type: string
+          enum: [INSERT, UPDATE, DELETE, EXPORT, VIEW]
+        datosAnteriores:
+          type: [object, "null"]
+          additionalProperties: true
+        datosNuevos:
+          type: [object, "null"]
+          additionalProperties: true
+        direccionIp:
+          type: [string, "null"]
+        fecha:
+          type: string
+          format: date-time
     # <<< panel-administracion <<<
 
     # >>> panel-usuarios (dueño: C) >>>
