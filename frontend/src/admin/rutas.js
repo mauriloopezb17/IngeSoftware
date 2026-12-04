@@ -1,6 +1,7 @@
 // Secciones del panel, en el orden del índice de docs/api/admin.md.
 // `ruta` es relativa a /admin. Qué rol puede ver cada una lo decide permisos/matriz.js.
 import {
+  BookOpenText,
   Building2,
   CalendarDays,
   Church,
@@ -32,6 +33,7 @@ export const SECCIONES = [
   { clave: 'paginas', ruta: 'paginas', titulo: 'Páginas', icono: LayoutTemplate },
   { clave: 'bitacora', ruta: 'bitacora', titulo: 'Bitácora', icono: History },
   { clave: 'usuarios', ruta: 'usuarios', titulo: 'Usuarios', icono: UserCog },
+  { clave: 'documentacion', ruta: 'documentacion-api', titulo: 'Documentación de la API', icono: BookOpenText },
 ];
 
 export const GRUPOS_MENU = [
@@ -39,5 +41,5 @@ export const GRUPOS_MENU = [
   { titulo: 'Contenido', claves: ['publicaciones', 'eventos', 'proclamas', 'boletines'] },
   { titulo: 'Parroquia', claves: ['horarios', 'servicios', 'grupos', 'videos', 'sedes', 'paginas'] },
   { titulo: 'Archivos', claves: ['multimedia'] },
-  { titulo: 'Administración', claves: ['usuarios', 'bitacora'] },
+  { titulo: 'Administración', claves: ['usuarios', 'bitacora', 'documentacion'] },
 ];

@@ -96,6 +96,14 @@ describe('matriz de permisos', () => {
       ]);
     });
 
+    it('documentación de la API solo la ve el Administrador', () => {
+      expect(usuariosSeed.filter((u) => puedeVerSeccion(u, 'documentacion')).map((u) => u.rol.codigo)).toEqual([
+        'ADMINISTRADOR',
+      ]);
+      expect(puede(usuarioDe('ADMINISTRADOR'), 'documentacion.ver')).toBe(true);
+      expect(puede(usuarioDe('PARROCO'), 'documentacion.ver')).toBe(false);
+    });
+
     it('sin sesión no se ve ninguna', () => {
       expect(puedeVerSeccion(null, 'inicio')).toBe(false);
     });

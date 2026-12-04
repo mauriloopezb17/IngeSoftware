@@ -25,6 +25,7 @@ export const PERMISOS_POR_ROL = {
     'paginas.gestionar',
     'usuarios.gestionar',
     'bitacora.ver',
+    'documentacion.ver',
     'publicaciones.exportar',
     'eventos.exportar',
     'boletines.exportar',
@@ -129,6 +130,7 @@ const SECCIONES_COORDINADOR = new Set(['inicio', 'publicaciones', 'grupos', 'mul
 const PERMISO_PARA_ENTRAR = {
   usuarios: ['usuarios.gestionar', 'usuarios.exportar'],
   bitacora: 'bitacora.ver',
+  documentacion: 'documentacion.ver',
 };
 
 export function puede(usuario, permiso) {
