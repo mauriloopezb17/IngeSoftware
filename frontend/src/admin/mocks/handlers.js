@@ -296,6 +296,37 @@ export const handlersAdmin = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  http.post(api('/auth/activar-cuenta/validar'), async ({ request }) => {
+    const cuerpo = await request.json().catch(() => null);
+    const token = typeof cuerpo?.token === 'string' ? cuerpo.token.trim() : '';
+    return HttpResponse.json({
+      datos: { valido: token === 'token-invitacion-valido' },
+    });
+  }),
+
+  http.post(api('/auth/activar-cuenta'), async ({ request }) => {
+    const cuerpo = await request.json().catch(() => null);
+    const token = typeof cuerpo?.token === 'string' ? cuerpo.token.trim() : '';
+    const nueva = typeof cuerpo?.contrasenaNueva === 'string' ? cuerpo.contrasenaNueva : '';
+    if (token !== 'token-invitacion-valido') {
+      return error(400, 'VALIDACION', 'Los datos enviados no son válidos.', [
+        {
+          campo: 'token',
+          mensaje:
+            'El enlace de invitación no es válido o ya venció. Pide al administrador que te envíe uno nuevo.',
+        },
+      ]);
+    }
+    if (nueva.length < 10) {
+      return error(400, 'VALIDACION', 'Los datos enviados no son válidos.', [
+        { campo: 'contrasenaNueva', mensaje: 'Debe tener al menos 10 caracteres.' },
+      ]);
+    }
+    const sesion = crearSesion(usuariosSeed[2]);
+    guardarSesionMock(sesion);
+    return HttpResponse.json({ datos: sesion });
+  }),
+
   // Idempotente: funciona aunque no haya sesión.
   http.post(api('/auth/logout'), () => {
     borrarSesionMock();

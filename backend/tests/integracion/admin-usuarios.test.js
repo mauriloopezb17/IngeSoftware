@@ -7,6 +7,12 @@ import { cerrarPool, consultar } from '../../src/db/index.js';
 import { cerrarRedis } from '../../src/db/redis.js';
 import { limpiarContadoresDeIntentos } from '../apoyo/limite.js';
 import { SEDE_PRINCIPAL, borrarUsuariosDePrueba, crearUsuarioDePrueba } from '../apoyo/usuarios.js';
+import {
+  PROPOSITOS_TOKEN,
+  crearCodigo,
+  crearEnlace,
+  validarEnlace,
+} from '../../src/services/tokensCuenta.service.js';
 
 const app = createApp();
 
@@ -114,6 +120,11 @@ describe('GET /api/admin/usuarios y GET /api/admin/usuarios/:id', () => {
             : { id: expect.any(Number), nombre: expect.any(String), slug: expect.any(String) },
         gruposAsignados: expect.any(Array),
         activo: expect.any(Boolean),
+        estadoAcceso: expect.stringMatching(/^(ACTIVA|INVITACION_PENDIENTE|INVITACION_VENCIDA)$/),
+        dosPasos: {
+          activa: expect.any(Boolean),
+          exigida: expect.any(Boolean),
+        },
         fechaUltimoAcceso: u.fechaUltimoAcceso === null ? null : expect.any(String),
         fechaCreacion: expect.any(String),
       });
@@ -375,5 +386,97 @@ describe('POST, PATCH y restablecer-contrasena en /api/admin/usuarios', () => {
     expect(bitacora[1].datos_nuevos.cargo).toBe('Secretaria parroquial');
     expect(bitacora[2].datos_anteriores.telefono).toBe('[dato personal]');
     expect(bitacora[2].datos_nuevos.telefono).toBeNull();
+  });
+
+  it('restablecerContrasena anula todos los enlaces y códigos vigentes de la cuenta', async () => {
+    const sufijo = randomUUID().slice(0, 8);
+    const creado = await request(app)
+      .post('/api/admin/usuarios')
+      .set('Cookie', sesiones.admin)
+      .send({
+        nombreCompleto: `Reset Tokens ${sufijo}`,
+        correo: `reset-tokens-${sufijo}@parroquia.test`,
+        rol: 'SECRETARIA',
+        sedeId: sedePrincipalId,
+        contrasena: 'Temporal-Obrajes-2026',
+      });
+    expect(creado.status).toBe(201);
+    const id = creado.body.datos.id;
+    usuariosApiCreados.push(id);
+
+    const tokenRecup = await crearEnlace(id, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA, 1800);
+    const tokenInv = await crearEnlace(id, PROPOSITOS_TOKEN.INVITACION, 1800);
+    await crearCodigo(id, PROPOSITOS_TOKEN.CODIGO_INICIO_SESION, 600);
+    await crearCodigo(id, PROPOSITOS_TOKEN.ACTIVAR_DOS_PASOS, 600);
+
+    const reset = await request(app)
+      .post(`/api/admin/usuarios/${id}/restablecer-contrasena`)
+      .set('Cookie', sesiones.admin)
+      .send({ contrasenaNueva: 'Nueva-Clave-Segura-2026!' });
+    expect(reset.status).toBe(204);
+
+    expect(await validarEnlace(tokenRecup, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA)).toBe(false);
+    expect(await validarEnlace(tokenInv, PROPOSITOS_TOKEN.INVITACION)).toBe(false);
+    const { rows } = await consultar(
+      'SELECT COUNT(*)::int AS activos FROM token_cuenta WHERE usuario_id = $1 AND usado_en IS NULL',
+      [id],
+    );
+    expect(rows[0].activos).toBe(0);
+  });
+
+  it('cambiar el correo de un usuario anula sus enlaces pendientes', async () => {
+    const sufijo = randomUUID().slice(0, 8);
+    const creado = await request(app)
+      .post('/api/admin/usuarios')
+      .set('Cookie', sesiones.admin)
+      .send({
+        nombreCompleto: `Correo Tokens ${sufijo}`,
+        correo: `correo-antes-${sufijo}@parroquia.test`,
+        rol: 'SECRETARIA',
+        sedeId: sedePrincipalId,
+        contrasena: 'Temporal-Obrajes-2026',
+      });
+    expect(creado.status).toBe(201);
+    const id = creado.body.datos.id;
+    usuariosApiCreados.push(id);
+
+    const tokenRecup = await crearEnlace(id, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA, 1800);
+    expect(await validarEnlace(tokenRecup, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA)).toBe(true);
+
+    const editado = await request(app)
+      .patch(`/api/admin/usuarios/${id}`)
+      .set('Cookie', sesiones.admin)
+      .send({ correo: `correo-despues-${sufijo}@parroquia.test` });
+    expect(editado.status).toBe(200);
+
+    expect(await validarEnlace(tokenRecup, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA)).toBe(false);
+  });
+
+  it('desactivar un usuario anula sus enlaces pendientes', async () => {
+    const sufijo = randomUUID().slice(0, 8);
+    const creado = await request(app)
+      .post('/api/admin/usuarios')
+      .set('Cookie', sesiones.admin)
+      .send({
+        nombreCompleto: `Desactivar Tokens ${sufijo}`,
+        correo: `desactivar-tokens-${sufijo}@parroquia.test`,
+        rol: 'SECRETARIA',
+        sedeId: sedePrincipalId,
+        contrasena: 'Temporal-Obrajes-2026',
+      });
+    expect(creado.status).toBe(201);
+    const id = creado.body.datos.id;
+    usuariosApiCreados.push(id);
+
+    const tokenRecup = await crearEnlace(id, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA, 1800);
+    expect(await validarEnlace(tokenRecup, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA)).toBe(true);
+
+    const desactivado = await request(app)
+      .patch(`/api/admin/usuarios/${id}`)
+      .set('Cookie', sesiones.admin)
+      .send({ activo: false });
+    expect(desactivado.status).toBe(200);
+
+    expect(await validarEnlace(tokenRecup, PROPOSITOS_TOKEN.RECUPERAR_CONTRASENA)).toBe(false);
   });
 });

@@ -5,6 +5,8 @@
 //   POST  /api/auth/logout
 //   GET   /api/auth/yo
 //   PATCH /api/auth/yo
+//   POST  /api/auth/activar-cuenta/validar
+//   POST  /api/auth/activar-cuenta
 //   POST  /api/auth/cambiar-contrasena
 //   POST  /api/auth/recuperar-contrasena
 //   POST  /api/auth/restablecer-contrasena/validar
@@ -26,7 +28,11 @@ import {
   cuerpoValidarTokenRecuperacion,
   cuerpoVerificarCodigoLogin,
 } from '../validacion/auth.js';
-import { cuerpoEditarCuenta } from '../validacion/cuenta.js';
+import {
+  cuerpoActivarCuenta,
+  cuerpoEditarCuenta,
+  cuerpoValidarTokenInvitacion,
+} from '../validacion/cuenta.js';
 
 const router = Router();
 
@@ -40,6 +46,13 @@ router.post('/login/reenviar-codigo', auth.reenviarCodigoLogin);
 router.post('/logout', auth.logout);
 router.get('/yo', autenticar, auth.yo);
 router.patch('/yo', autenticar, validar({ body: cuerpoEditarCuenta }), cuenta.editarYo);
+// Bloque C (ola 2): activación de cuenta por invitación
+router.post(
+  '/activar-cuenta/validar',
+  validar({ body: cuerpoValidarTokenInvitacion }),
+  cuenta.validarInvitacion,
+);
+router.post('/activar-cuenta', validar({ body: cuerpoActivarCuenta }), cuenta.activarCuenta);
 router.post(
   '/cambiar-contrasena',
   autenticar,

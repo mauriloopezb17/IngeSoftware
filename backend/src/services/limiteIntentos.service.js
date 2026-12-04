@@ -260,3 +260,17 @@ export async function exigirYRegistrarReenvioActivacion(usuarioId, log) {
     'Redis no responde; no se aplica el límite de códigos de activación',
   );
 }
+
+export async function exigirYRegistrarEnvioEnlaceUsuario({ usuarioId }, log) {
+  await exigirYRegistrarLimites(
+    [
+      {
+        clave: `admin:usuario:enlace:${usuarioId}`,
+        limite: MAXIMO_RECUPERACION_POR_CORREO,
+        ventana: VENTANA_RECUPERACION_SEGUNDOS,
+      },
+    ],
+    log,
+    'Redis no responde; no se aplica el límite de envío de enlaces por usuario',
+  );
+}

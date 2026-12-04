@@ -181,6 +181,31 @@ Permite al usuario autenticado (cualquier rol, incluido el Coordinador de grupo)
 
 **Errores:** `400 VALIDACION`, `401 NO_AUTENTICADO`.
 
+### `POST /api/auth/activar-cuenta/validar`
+
+Comprueba sin consumirlo si un enlace de invitación está vigente y la cuenta está activa. Público (sin sesión).
+
+**Cuerpo:** `{ "token": "..." }`
+
+**Respuesta `200`:** `{ "datos": { "valido": true } }` (o `false`).
+
+### `POST /api/auth/activar-cuenta`
+
+Activa una cuenta invitada guardando la contraseña elegida por la persona, anula los demás enlaces pendientes y abre la sesión directamente (poniendo la cookie `parroquia_sesion`). Público (sin sesión); comparte el límite por IP de `POST /api/auth/restablecer-contrasena`.
+
+**Cuerpo:**
+
+```json
+{
+  "token": "...",
+  "contrasenaNueva": "Exaltacion-Obrajes-167"
+}
+```
+
+**Respuesta `200`:** el mismo objeto de sesión que devuelve `POST /api/auth/login`.
+
+**Errores:** `400 VALIDACION` (enlace inválido, vencido, ya usado o cuenta inactiva, con detalle en `token`), `429 DEMASIADAS_SOLICITUDES`.
+
 ### `POST /api/auth/cambiar-contrasena`
 
 El usuario cambia su propia contraseña. Requiere sesión.
