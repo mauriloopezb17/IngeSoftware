@@ -3,7 +3,7 @@ import EnlacePortal from './EnlacePortal.jsx';
 import { IconoRedSocial } from './IconoDinamico.jsx';
 import { ErrorSeccion } from './EstadoSeccion.jsx';
 import { TIPOS_HORARIO } from '../../config/sede.js';
-import { useHorarios, useSede } from '../../hooks/index.js';
+import { useHorarios, useMenuPaginas, useSede } from '../../hooks/index.js';
 import {
   abreviarEtiquetaDias,
   armarHrefGmail,
@@ -72,6 +72,12 @@ function construirLineasSecretaria(gruposHorarios, sede) {
 function PiePagina() {
   const { data: sede, isError, refetch } = useSede();
   const { data: horarios } = useHorarios();
+  const { data: paginasMenu = [] } = useMenuPaginas();
+
+  const tieneHistoria = paginasMenu.some((item) => item.slug === 'historia');
+  const enlacesParroquia = ENLACES_PARROQUIA.filter(
+    (enlace) => enlace.href !== '/paginas/historia' || tieneHistoria,
+  );
 
   const configuracion = sede?.configuracion ?? {};
   const redesSociales = sede?.redesSociales ?? [];
@@ -142,7 +148,7 @@ function PiePagina() {
                 Parroquia
               </h3>
               <ul className="mt-4 space-y-2.5">
-                {ENLACES_PARROQUIA.map(({ texto, href }) => (
+                {enlacesParroquia.map(({ texto, href }) => (
                   <li key={texto}>
                     <EnlacePortal
                       to={href}
