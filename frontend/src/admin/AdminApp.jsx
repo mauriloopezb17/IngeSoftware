@@ -11,6 +11,7 @@ import LayoutPanel from './componentes/LayoutPanel.jsx';
 import PantallaProvisional from './componentes/PantallaProvisional.jsx';
 import RutaProtegida from './componentes/RutaProtegida.jsx';
 import SeccionSimple from './componentes/SeccionSimple.jsx';
+import ActivarCuenta from './paginas/ActivarCuenta.jsx';
 import Inicio from './paginas/Inicio.jsx';
 import InicioSesion from './paginas/InicioSesion.jsx';
 import MiCuenta from './cuenta/MiCuenta.jsx';
@@ -55,6 +56,7 @@ function AdminApp() {
             <Route path="login" element={<InicioSesion />} />
             <Route path="recuperar-contrasena" element={<RecuperarContrasena />} />
             <Route path="restablecer-contrasena" element={<RestablecerContrasena />} />
+            <Route path="activar-cuenta" element={<ActivarCuenta />} />
             <Route element={<RutaProtegida />}>
               <Route element={<LayoutPanel />}>
                 <Route index element={<Navigate to="inicio" replace />} />

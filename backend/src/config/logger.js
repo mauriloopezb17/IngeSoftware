@@ -18,6 +18,7 @@ const RUTAS_OCULTAS = [
   'req.body.contrasenaNueva',
   'req.body.nuevaContrasena',
   'req.body.token',
+  'req.body.codigo',
   'req.body.jwt',
   'req.body.nombreCompleto',
   'req.body.correo',
@@ -29,6 +30,7 @@ const RUTAS_OCULTAS = [
   '*.contrasenaNueva',
   '*.nuevaContrasena',
   '*.token',
+  '*.codigo',
   '*.jwt',
   '*.nombreCompleto',
   '*.correo',
@@ -38,6 +40,7 @@ const RUTAS_OCULTAS = [
   '*.nombre_completo',
   'filtros.contrasena',
   'filtros.token',
+  'filtros.codigo',
   'filtros.jwt',
   'filtros.nombreCompleto',
   'filtros.correo',
@@ -48,7 +51,7 @@ const RUTAS_OCULTAS = [
 ];
 
 const CLAVE_SENSIBLE =
-  /^(contrasena|token|jwt|nombrecompleto|nombre_completo|correo|email|telefono|mensaje|sitioweb)/i;
+  /^(contrasena|token|codigo|jwt|nombrecompleto|nombre_completo|correo|email|telefono|mensaje|sitioweb)/i;
 const PATRON_CORREO = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
 const PATRON_TELEFONO = /\+?\d[\d\s()-]{5,}\d/g;
 

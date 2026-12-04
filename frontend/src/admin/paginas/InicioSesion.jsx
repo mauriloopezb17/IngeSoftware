@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 
 import logoBlanco from '../../assets/parroquia/logos/logo-horizontal-blanco.svg';
 import logoColor from '../../assets/parroquia/logos/logo-horizontal-color.svg';
 import { ErrorApi } from '../../services/clienteHttp.js';
+import { reenviarCodigoLoginApi } from '../sesion/api.js';
 import { useSesion } from '../sesion/SesionContexto.js';
 import { Aviso, Boton, CampoTexto } from '../ui/index.js';
 import EmblemaParroquia from './EmblemaParroquia.jsx';
@@ -29,7 +30,7 @@ function validar({ correo, contrasena }) {
 }
 
 export default function InicioSesion() {
-  const { usuario, cargando, iniciarSesion } = useSesion();
+  const { usuario, cargando, iniciarSesion, verificarCodigoLogin } = useSesion();
   const location = useLocation();
 
   const [correo, setCorreo] = useState('');
@@ -39,8 +40,24 @@ export default function InicioSesion() {
   const [errorGeneral, setErrorGeneral] = useState('');
   const [enviando, setEnviando] = useState(false);
 
+  const [verificacion, setVerificacion] = useState(null);
+  const [codigo, setCodigo] = useState('');
+  const [esperaReenvio, setEsperaReenvio] = useState(0);
+  const [reenviando, setReenviando] = useState(false);
+
   const refCorreo = useRef(null);
   const refContrasena = useRef(null);
+  const refCodigo = useRef(null);
+
+  useEffect(() => {
+    if (esperaReenvio <= 0) return undefined;
+    const t = setTimeout(() => setEsperaReenvio((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [esperaReenvio]);
+
+  useEffect(() => {
+    if (verificacion) refCodigo.current?.focus();
+  }, [verificacion]);
 
   // Con sesión abierta se vuelve a donde se quería ir (o al inicio del panel).
   if (usuario) return <Navigate to={rutaDestino(location.state?.desde)} replace />;
@@ -65,8 +82,14 @@ export default function InicioSesion() {
 
     setEnviando(true);
     try {
-      await iniciarSesion(datos);
-      // Al abrirse la sesión, este componente redirige solo (ver arriba).
+      const resultado = await iniciarSesion(datos);
+      if (resultado?.requiereCodigo) {
+        setVerificacion(resultado);
+        setCodigo('');
+        setErrores({});
+        setErrorGeneral('');
+      }
+      // Si no requiere código, al abrirse la sesión redirige solo (ver arriba).
     } catch (error) {
       if (error instanceof ErrorApi && error.estado === 400 && error.detalles?.length) {
         const delServidor = {};
@@ -81,6 +104,78 @@ export default function InicioSesion() {
     } finally {
       setEnviando(false);
     }
+  }
+
+  async function enviarCodigo(evento) {
+    evento.preventDefault();
+    if (enviando) return;
+
+    const limpio = codigo.replace(/\D/g, '');
+    if (!/^\d{6}$/.test(limpio)) {
+      setErrores({ codigo: 'Escribe el código de 6 dígitos que enviamos a tu correo.' });
+      setErrorGeneral('');
+      refCodigo.current?.focus();
+      return;
+    }
+
+    setEnviando(true);
+    setErrores({});
+    setErrorGeneral('');
+    try {
+      await verificarCodigoLogin({ codigo: limpio });
+    } catch (error) {
+      if (error instanceof ErrorApi && error.estado === 400 && error.detalles?.length) {
+        const delServidor = {};
+        for (const { campo, mensaje } of error.detalles) delServidor[campo] ??= mensaje;
+        setErrores(delServidor);
+        refCodigo.current?.focus();
+      } else if (error instanceof ErrorApi && error.estado === 401) {
+        setVerificacion(null);
+        setCodigo('');
+        setContrasena('');
+        setErrorGeneral(error.message);
+      } else {
+        setErrorGeneral(
+          error instanceof ErrorApi ? error.message : 'No se pudo verificar el código.',
+        );
+      }
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function reenviarCodigo() {
+    if (reenviando || esperaReenvio > 0) return;
+    setReenviando(true);
+    setErrores({});
+    setErrorGeneral('');
+    try {
+      await reenviarCodigoLoginApi();
+      setEsperaReenvio(60);
+    } catch (error) {
+      if (error instanceof ErrorApi && error.estado === 429) {
+        setEsperaReenvio(error.reintentarEnSegundos || 60);
+        setErrorGeneral(error.message);
+      } else if (error instanceof ErrorApi && error.estado === 401) {
+        setVerificacion(null);
+        setCodigo('');
+        setContrasena('');
+        setErrorGeneral(error.message);
+      } else {
+        setErrorGeneral(error instanceof ErrorApi ? error.message : 'No se pudo reenviar.');
+      }
+    } finally {
+      setReenviando(false);
+    }
+  }
+
+  function usarOtraCuenta() {
+    setVerificacion(null);
+    setCodigo('');
+    setContrasena('');
+    setErrores({});
+    setErrorGeneral('');
+    setEsperaReenvio(0);
   }
 
   return (
@@ -144,6 +239,60 @@ export default function InicioSesion() {
             <p role="status" className="mt-8 flex items-center gap-2 text-sm text-muted">
               <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Comprobando la sesión…
             </p>
+          ) : verificacion ? (
+            <form onSubmit={enviarCodigo} noValidate className="mt-7 flex flex-col gap-5">
+              <p className="text-sm text-ink">
+                Te enviamos un código de 6 dígitos a{' '}
+                <strong className="font-semibold">{verificacion.correoParcial}</strong>.
+              </p>
+
+              {errorGeneral && (
+                <Aviso tipo="error">
+                  <p>{errorGeneral}</p>
+                </Aviso>
+              )}
+
+              <CampoTexto
+                etiqueta="Código de verificación"
+                type="text"
+                name="codigo"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                ayuda="Es de un solo uso y vence en 10 minutos."
+                value={codigo}
+                onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                error={errores.codigo}
+                ref={refCodigo}
+              />
+
+              <Boton type="submit" variante="primario" cargando={enviando} className="w-full">
+                {enviando ? 'Verificando…' : 'Verificar código'}
+              </Boton>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={reenviarCodigo}
+                  disabled={reenviando || esperaReenvio > 0}
+                  className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline decoration-sand underline-offset-4 transition-colors duration-150 ease-salida hover:decoration-gold disabled:cursor-not-allowed disabled:text-muted disabled:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                >
+                  {esperaReenvio > 0
+                    ? `Reenviar código (${esperaReenvio} s)`
+                    : reenviando
+                      ? 'Reenviando…'
+                      : 'Reenviar código'}
+                </button>
+                <button
+                  type="button"
+                  onClick={usarOtraCuenta}
+                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink underline decoration-sand underline-offset-4 transition-colors duration-150 ease-salida hover:decoration-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                >
+                  <ArrowLeft className="size-4" aria-hidden="true" />
+                  Usar otra cuenta
+                </button>
+              </div>
+            </form>
           ) : (
             <form onSubmit={enviar} noValidate className="mt-7 flex flex-col gap-5">
               {errorGeneral && (

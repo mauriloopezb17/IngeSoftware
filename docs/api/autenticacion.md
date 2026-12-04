@@ -107,6 +107,7 @@ Abre la sesión. Tiene límite de intentos (ver [sección 4](#4-límite-de-inten
       "grupos.exportar",
       "paginas.exportar"
     ],
+    "dosPasos": { "activa": false, "exigida": false },
     "fechaUltimoAcceso": "2026-11-12T08:31:05-04:00",
     "sesionExpiraEn": "2026-11-12T16:31:05-04:00"
   }
@@ -180,6 +181,31 @@ Permite al usuario autenticado (cualquier rol, incluido el Coordinador de grupo)
 
 **Errores:** `400 VALIDACION`, `401 NO_AUTENTICADO`.
 
+### `POST /api/auth/activar-cuenta/validar`
+
+Comprueba sin consumirlo si un enlace de invitación está vigente y la cuenta está activa. Público (sin sesión).
+
+**Cuerpo:** `{ "token": "..." }`
+
+**Respuesta `200`:** `{ "datos": { "valido": true } }` (o `false`).
+
+### `POST /api/auth/activar-cuenta`
+
+Activa una cuenta invitada guardando la contraseña elegida por la persona, anula los demás enlaces pendientes y abre la sesión directamente (poniendo la cookie `parroquia_sesion`). Público (sin sesión); comparte el límite por IP de `POST /api/auth/restablecer-contrasena`.
+
+**Cuerpo:**
+
+```json
+{
+  "token": "...",
+  "contrasenaNueva": "Exaltacion-Obrajes-167"
+}
+```
+
+**Respuesta `200`:** el mismo objeto de sesión que devuelve `POST /api/auth/login`.
+
+**Errores:** `400 VALIDACION` (enlace inválido, vencido, ya usado o cuenta inactiva, con detalle en `token`), `429 DEMASIADAS_SOLICITUDES`.
+
 ### `POST /api/auth/cambiar-contrasena`
 
 El usuario cambia su propia contraseña. Requiere sesión.
@@ -249,6 +275,16 @@ Cambia la contraseña usando el enlace de recuperación, cierra **todas** las se
 **Respuesta `204`**, sin cuerpo.
 
 **Errores:** `400 VALIDACION` (contraseña inválida o enlace inválido/vencido/usado con detalle en `token`: `"El enlace no es válido o ya venció. Pide uno nuevo."`), `429 DEMASIADAS_SOLICITUDES` (más de 20 intentos cada 15 minutos por IP, con `Retry-After`).
+
+### `POST /api/auth/login/verificar` y `POST /api/auth/login/reenviar-codigo`
+
+Cuando la cuenta tiene la verificación en dos pasos activa o exigida (`dosPasos.activa || dosPasos.exigida`), `POST /api/auth/login` responde **`202`** con `{ datos: { requiereCodigo: true, correoParcial, expiraEn } }` y emite la cookie `parroquia_verificacion` (`HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, 10 minutos). `verificar` valida `{ codigo }` (6 dígitos) y abre la sesión (`200`); `reenviar-codigo` envía uno nuevo (`204`, espera de 60 s, máximo 5 reenvíos).
+
+### `POST /api/auth/dos-pasos/activar`, `confirmar` y `desactivar`
+
+- `activar` (sesión): envía un código de 6 dígitos (10 minutos, espera de 60 s, máximo 10 por cuenta/hora) y responde `202` `{ datos: { correoParcial, expiraEn } }`. Con correo desactivado responde `503`.
+- `confirmar` (sesión): recibe `{ codigo }`, activa `dos_pasos`, registra en la bitácora y envía correo de aviso (`204`).
+- `desactivar` (sesión): recibe `{ contrasena }`, desactiva `dos_pasos`, registra en la bitácora y envía correo de aviso (`204`). Si el administrador exige la verificación (`dos_pasos_exigido`), responde `409 CONFLICTO`.
 
 ## 3. Contraseñas
 

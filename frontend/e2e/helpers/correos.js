@@ -42,3 +42,11 @@ export function extraerEnlace(correo) {
   }
   return coincidencia[0];
 }
+
+export function extraerCodigo(correo) {
+  const coincidencia = correo?.texto?.match(/\b(\d{6})\b/);
+  if (!coincidencia) {
+    throw new Error('No se encontró ningún código de 6 dígitos en el correo.');
+  }
+  return coincidencia[1];
+}

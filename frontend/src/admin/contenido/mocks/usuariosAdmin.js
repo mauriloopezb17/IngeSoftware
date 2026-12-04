@@ -25,6 +25,8 @@ export function crearUsuariosAdminIniciales() {
     sede: u.sede ? { ...u.sede } : null,
     gruposAsignados: u.gruposAsignados ? u.gruposAsignados.map((g) => ({ ...g })) : [],
     activo: true,
+    estadoAcceso: 'ACTIVA',
+    dosPasos: { activa: false, exigida: false },
     fechaUltimoAcceso: ULTIMO_ACCESO_SEED[u.id] ?? null,
     fechaCreacion: '2026-10-26T10:12:37-04:00',
   }));
@@ -116,6 +118,7 @@ export function crearControladorUsuariosAdmin(ctx) {
           ? sedeSolicitada
           : (auth.usuario.sede?.slug ?? '');
       const activoParam = parametros.get('activo');
+      const estadoAcceso = parametros.get('estadoAcceso') || '';
       const buscar = normalizarTexto(parametros.get('buscar'));
       const pagina = Math.max(1, Number(parametros.get('pagina') || 1));
       const porPagina = Math.min(100, Math.max(1, Number(parametros.get('porPagina') || 20)));
@@ -133,6 +136,7 @@ export function crearControladorUsuariosAdmin(ctx) {
           if (sede && u.sede?.slug !== sede) return false;
           if (activoParam === 'true' && !u.activo) return false;
           if (activoParam === 'false' && u.activo) return false;
+          if (estadoAcceso && u.estadoAcceso !== estadoAcceso) return false;
           if (buscar) {
             const enNombre = normalizarTexto(u.nombreCompleto).includes(buscar);
             const enCorreo = normalizarTexto(u.correo).includes(buscar);
@@ -153,6 +157,12 @@ export function crearControladorUsuariosAdmin(ctx) {
         // La paginación va en la raíz, como en toda lista paginada (convenciones §3).
         paginacion: { pagina, porPagina, total, totalPaginas },
       });
+    }),
+
+    http.get(api('/admin/usuarios/configuracion'), () => {
+      const auth = ctx.autenticar('usuarios.gestionar', 'Solo el Administrador puede gestionar usuarios.');
+      if (auth.respuesta) return auth.respuesta;
+      return HttpResponse.json({ datos: { correoHabilitado: true } });
     }),
 
     http.get(api('/admin/usuarios/:id'), ({ params }) => {
@@ -210,8 +220,14 @@ export function crearControladorUsuariosAdmin(ctx) {
         });
       }
 
+      const enviarInvitacion = Boolean(cuerpo.enviarInvitacion);
       const contrasena = typeof cuerpo.contrasena === 'string' ? cuerpo.contrasena : '';
-      if (contrasena.length < 10) {
+      if (enviarInvitacion && contrasena) {
+        detalles.push({
+          campo: 'enviarInvitacion',
+          mensaje: 'Elige enviar invitación o escribir una contraseña inicial, no ambas.',
+        });
+      } else if (!enviarInvitacion && contrasena.length < 10) {
         detalles.push({
           campo: 'contrasena',
           mensaje: 'La contraseña debe tener al menos 10 caracteres.',
@@ -252,6 +268,8 @@ export function crearControladorUsuariosAdmin(ctx) {
         sede,
         gruposAsignados,
         activo: cuerpo.activo !== undefined ? Boolean(cuerpo.activo) : true,
+        estadoAcceso: enviarInvitacion ? 'INVITACION_PENDIENTE' : 'ACTIVA',
+        dosPasos: { activa: false, exigida: false },
         fechaUltimoAcceso: null,
         fechaCreacion: new Date().toISOString(),
       };
@@ -392,6 +410,12 @@ export function crearControladorUsuariosAdmin(ctx) {
       recurso.rol = { codigo: rolObj.codigo, nombre: rolObj.nombre };
       recurso.sede = sede;
       recurso.activo = activoResultante;
+      if (cuerpo.dosPasosExigido !== undefined) {
+        recurso.dosPasos = {
+          ...(recurso.dosPasos ?? { activa: false, exigida: false }),
+          exigida: Boolean(cuerpo.dosPasosExigido),
+        };
+      }
       if (rolObj.codigo !== 'COORDINADOR') {
         recurso.gruposAsignados = [];
       } else if (grupoIds !== undefined) {
@@ -422,6 +446,31 @@ export function crearControladorUsuariosAdmin(ctx) {
         ]);
       }
 
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    http.post(api('/admin/usuarios/:id/reenviar-invitacion'), ({ params }) => {
+      const auth = ctx.autenticar('usuarios.gestionar', 'Solo el Administrador puede gestionar usuarios.');
+      if (auth.respuesta) return auth.respuesta;
+
+      const recurso = usuarios.find((u) => u.id === Number(params.id));
+      if (!recurso) return ctx.error(404, 'NO_ENCONTRADO', 'El usuario no existe.');
+      if (recurso.estadoAcceso === 'ACTIVA') {
+        return ctx.error(409, 'CONFLICTO', 'Esta cuenta ya está activada.');
+      }
+      recurso.estadoAcceso = 'INVITACION_PENDIENTE';
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    http.post(api('/admin/usuarios/:id/enviar-enlace-contrasena'), ({ params }) => {
+      const auth = ctx.autenticar('usuarios.gestionar', 'Solo el Administrador puede gestionar usuarios.');
+      if (auth.respuesta) return auth.respuesta;
+
+      const recurso = usuarios.find((u) => u.id === Number(params.id));
+      if (!recurso) return ctx.error(404, 'NO_ENCONTRADO', 'El usuario no existe.');
+      if (!recurso.activo) {
+        return ctx.error(409, 'CONFLICTO', 'No puedes enviar un enlace a una cuenta inactiva.');
+      }
       return new HttpResponse(null, { status: 204 });
     }),
   ];

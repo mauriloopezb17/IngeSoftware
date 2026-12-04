@@ -56,7 +56,8 @@ test.describe('Coordinador de grupo', () => {
       const casillaGrupo = dialogoUsuario.getByLabel(nombreGrupo);
       await expect(casillaGrupo).toBeVisible();
       await casillaGrupo.check();
-      await dialogoUsuario.getByLabel('Contraseña inicial').fill(claveCoord);
+      await dialogoUsuario.getByLabel(/Escribir una contraseña inicial/).check();
+      await dialogoUsuario.getByLabel('Contraseña inicial', { exact: true }).fill(claveCoord);
       const [respCrearUsuario] = await Promise.all([
         admin.page.waitForResponse(
           (res) => res.url().includes('/api/admin/usuarios') && res.request().method() === 'POST',

@@ -50,6 +50,7 @@ describe('POST /api/auth/login: inicio correcto', () => {
       rol: { codigo: 'SECRETARIA', nombre: 'Secretaría' },
       sede: ejemplo.datos.sede,
       permisos: ejemplo.datos.permisos,
+      dosPasos: { activa: false, exigida: false },
       fechaUltimoAcceso: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-04:00$/),
       sesionExpiraEn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-04:00$/),
     });

@@ -54,12 +54,19 @@ const rolCodigo = z.enum(ROLES.codigos, {
 
 export const paramsUsuario = z.object({ id });
 
+export const ESTADOS_ACCESO_USUARIO = ['ACTIVA', 'INVITACION_PENDIENTE', 'INVITACION_VENCIDA'];
+
 export const consultaUsuarios = esquemaListado({
   conBuscar: true,
   filtros: {
     rol: listaCodigos(ROLES.codigos).optional(),
     sede: slug.optional(),
     activo: booleanoQuery.optional(),
+    estadoAcceso: z
+      .enum(ESTADOS_ACCESO_USUARIO, {
+        error: `Debe ser uno de: ${ESTADOS_ACCESO_USUARIO.join(', ')}.`,
+      })
+      .optional(),
   },
   ordenes: ['nombreCompleto', '-nombreCompleto'],
   ordenPredeterminado: 'nombreCompleto',
@@ -70,17 +77,42 @@ const listaGrupoIds = z
   .max(50, 'Se aceptan hasta 50 grupos.')
   .transform((lista) => [...new Set(lista)]);
 
-export const cuerpoCrearUsuario = z.strictObject({
-  nombreCompleto: nombreCompletoUsuario,
-  correo: correoUsuario,
-  telefono: telefonoUsuario.optional().default(null),
-  cargo: cargoUsuario.optional().default(null),
-  rol: rolCodigo,
-  sedeId: idEntero.nullable().optional().default(null),
-  contrasena: contrasenaNueva,
-  activo: z.boolean().optional().default(true),
-  grupoIds: listaGrupoIds.optional(),
-});
+export const cuerpoCrearUsuario = z
+  .strictObject({
+    nombreCompleto: nombreCompletoUsuario,
+    correo: correoUsuario,
+    telefono: telefonoUsuario.optional().default(null),
+    cargo: cargoUsuario.optional().default(null),
+    rol: rolCodigo,
+    sedeId: idEntero.nullable().optional().default(null),
+    contrasena: contrasenaNueva.optional(),
+    enviarInvitacion: z.boolean().optional().default(false),
+    activo: z.boolean().optional().default(true),
+    grupoIds: listaGrupoIds.optional(),
+  })
+  .superRefine((datos, ctx) => {
+    const tieneContrasena = datos.contrasena !== undefined;
+    if (tieneContrasena && datos.enviarInvitacion) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['enviarInvitacion'],
+        message: 'Elige enviar invitación o escribir una contraseña inicial, no ambas.',
+      });
+    } else if (!tieneContrasena && !datos.enviarInvitacion) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['contrasena'],
+        message: 'Escribe una contraseña inicial o marca enviar invitación por correo.',
+      });
+    }
+    if (datos.enviarInvitacion && datos.activo === false) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['activo'],
+        message: 'No puedes enviar una invitación a una cuenta inactiva.',
+      });
+    }
+  });
 
 export const cuerpoEditarUsuario = z.strictObject({
   nombreCompleto: nombreCompletoUsuario.optional(),
@@ -90,6 +122,7 @@ export const cuerpoEditarUsuario = z.strictObject({
   rol: rolCodigo.optional(),
   sedeId: idEntero.nullable().optional(),
   activo: z.boolean().optional(),
+  dosPasosExigido: z.boolean().optional(),
   grupoIds: listaGrupoIds.optional(),
 });
 

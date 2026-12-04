@@ -18,6 +18,7 @@ import {
 import {
   actualizarUsuario,
   CLAVE_USUARIOS,
+  ESTADOS_ACCESO_USUARIO,
   formatearFechaUsuario,
   listarUsuarios,
   ROLES_USUARIO,
@@ -42,6 +43,10 @@ export default function Usuarios() {
       rol: { defecto: '', validar: (v) => ROLES_USUARIO.some((r) => r.codigo === v) },
       sede: { defecto: '' },
       activo: { defecto: '', validar: (v) => v === 'true' || v === 'false' },
+      estadoAcceso: {
+        defecto: '',
+        validar: (v) => ESTADOS_ACCESO_USUARIO.some((e) => e.codigo === v),
+      },
     }),
     [],
   );
@@ -103,6 +108,15 @@ export default function Usuarios() {
             <Insignia variante={usuario.activo ? 'publicado' : 'archivado'}>
               {usuario.activo ? 'Activo' : 'Inactivo'}
             </Insignia>
+            {usuario.estadoAcceso === 'INVITACION_PENDIENTE' && (
+              <Insignia variante="programado">Invitación pendiente</Insignia>
+            )}
+            {usuario.estadoAcceso === 'INVITACION_VENCIDA' && (
+              <Insignia variante="archivado">Invitación vencida</Insignia>
+            )}
+            {(usuario.dosPasos?.activa || usuario.dosPasos?.exigida) && (
+              <Insignia variante="publicado">Verificación en dos pasos</Insignia>
+            )}
           </div>
           <p className="mt-1 break-all text-sm text-ink">
             {usuario.correo}
@@ -300,6 +314,21 @@ export default function Usuarios() {
                   <option value="">Todos</option>
                   <option value="true">Activos</option>
                   <option value="false">Inactivos</option>
+                </CampoSelect>
+              </div>
+
+              <div className="w-full sm:w-auto sm:min-w-[170px]">
+                <CampoSelect
+                  etiqueta="Acceso"
+                  value={valores.estadoAcceso}
+                  onChange={(e) => actualizarFiltro('estadoAcceso', e.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {ESTADOS_ACCESO_USUARIO.map((e) => (
+                    <option key={e.codigo} value={e.codigo}>
+                      {e.nombre}
+                    </option>
+                  ))}
                 </CampoSelect>
               </div>
             </>
