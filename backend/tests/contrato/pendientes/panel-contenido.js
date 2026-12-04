@@ -1,17 +1,5 @@
 // Rutas del panel de contenido (§1-§7) pendientes de documentar en swagger.yaml (dueño: A en ola 2).
 export default [
-  'GET /admin/publicaciones',
-  'GET /admin/publicaciones/exportar',
-  'GET /admin/publicaciones/{id}',
-  'POST /admin/publicaciones',
-  'PATCH /admin/publicaciones/{id}',
-  'DELETE /admin/publicaciones/{id}',
-  'POST /admin/publicaciones/{id}/enviar-revision',
-  'POST /admin/publicaciones/{id}/aprobar',
-  'POST /admin/publicaciones/{id}/rechazar',
-  'POST /admin/publicaciones/{id}/publicar',
-  'POST /admin/publicaciones/{id}/archivar',
-  'POST /admin/publicaciones/{id}/restaurar',
   'GET /admin/eventos',
   'GET /admin/eventos/exportar',
   'GET /admin/eventos/{id}',

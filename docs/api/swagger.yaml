@@ -2367,6 +2367,910 @@ paths:
           $ref: "#/components/responses/Conflicto"
         "503":
           $ref: "#/components/responses/ServicioNoDisponible"
+
+  /admin/publicaciones:
+    get:
+      operationId: listarPublicacionesPanel
+      summary: Listar avisos, noticias y notas de prensa del panel
+      description: |
+        Devuelve las publicaciones de la sede del usuario (el Administrador puede filtrar
+        cualquier sede). El Coordinador de grupo solo ve noticias y notas de prensa de sus
+        grupos asignados. Los permisos se evalúan por fila y se devuelven en `acciones`.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tipo
+          in: query
+          required: false
+          description: Códigos separados por comas (`AVISO`, `NOTICIA`, `NOTA_DE_PRENSA`).
+          schema:
+            type: string
+        - name: estado
+          in: query
+          required: false
+          description: Códigos separados por comas (`BORRADOR`, `EN_REVISION`, `PUBLICADO`, `ARCHIVADO`).
+          schema:
+            type: string
+        - name: categoria
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: autor
+          in: query
+          required: false
+          description: Id numérico del autor o `yo`.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - fechaCreacion
+              - -fechaCreacion
+              - fechaPublicacion
+              - -fechaPublicacion
+              - titulo
+              - -titulo
+            default: -fechaCreacion
+        - $ref: "#/components/parameters/Pagina"
+        - $ref: "#/components/parameters/PorPagina"
+      responses:
+        "200":
+          description: Lista paginada de publicaciones del panel (sin `contenido`).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PublicacionResumenPanel"
+                  paginacion:
+                    $ref: "#/components/schemas/Paginacion"
+              example:
+                datos:
+                  - id: 10
+                    sede:
+                      id: 1
+                      nombre: Parroquia Central (de ejemplo)
+                      slug: parroquia-central
+                    tipo:
+                      codigo: NOTICIA
+                      nombre: Noticia
+                    estado:
+                      codigo: BORRADOR
+                      nombre: Borrador
+                    titulo: Noticia de ejemplo en el panel
+                    slug: noticia-de-ejemplo-en-el-panel
+                    resumen: Resumen de ejemplo.
+                    categoria: null
+                    imagenPortada: null
+                    urlExterna: null
+                    abrirEnlaceDirecto: false
+                    destacada: false
+                    fechaPublicacion: null
+                    fechaExpiracion: null
+                    autor:
+                      id: 1
+                      nombreCompleto: Autor de ejemplo
+                    revision: null
+                    fechaCreacion: "2026-11-12T09:00:00-04:00"
+                    visibleEnPortal: false
+                    acciones: [editar, enviar_revision, eliminar]
+                paginacion:
+                  pagina: 1
+                  porPagina: 10
+                  total: 1
+                  totalPaginas: 1
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+
+    post:
+      operationId: crearPublicacionPanel
+      summary: Crear un aviso, noticia o nota de prensa
+      description: |
+        Crea una publicación en estado `BORRADOR`. Exige `avisos.gestionar` para avisos o
+        `noticias.redactar` para noticias y notas de prensa. El Coordinador solo puede crear
+        noticias etiquetadas con al menos uno de sus grupos asignados y sin sacramentos.
+        Responde `403` si falta permiso o si se indica otra sede sin ser Administrador;
+        `409` si el slug ya existe en la sede.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoCrearPublicacion"
+            example:
+              tipo: NOTICIA
+              titulo: Noticia de ejemplo en el panel
+              resumen: Resumen de ejemplo.
+              contenido:
+                formato: blocknote
+                version: 1
+                bloques: []
+              abrirEnlaceDirecto: false
+              destacada: false
+      responses:
+        "201":
+          description: Publicación creada en borrador.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /api/admin/publicaciones/10
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  titulo: Noticia de ejemplo en el panel
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: null
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [editar, enviar_revision, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/exportar:
+    get:
+      operationId: exportarPublicacionesCsv
+      summary: Exportar listado de publicaciones a CSV
+      description: Exporta a CSV el listado filtrado de publicaciones de la sede.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      x-permisos:
+        - publicaciones.exportar
+      parameters:
+        - name: sede
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tipo
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: estado
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: categoria
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: autor
+          in: query
+          required: false
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Buscar"
+        - name: orden
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - fechaCreacion
+              - -fechaCreacion
+              - fechaPublicacion
+              - -fechaPublicacion
+              - titulo
+              - -titulo
+            default: -fechaCreacion
+      responses:
+        "200":
+          description: Archivo CSV descargable.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="publicaciones.csv"
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "422":
+          description: La exportación supera el límite de 10 000 filas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  codigo: DEMASIADOS_REGISTROS
+                  mensaje: La exportación supera el límite máximo permitido.
+                  detalles: []
+
+  /admin/publicaciones/{id}:
+    get:
+      operationId: obtenerDetallePublicacionPanel
+      summary: Obtener detalle de una publicación del panel
+      description: Devuelve la publicación completa con `contenido` y relaciones. Responde `403` si es de otra sede o grupo ajeno al Coordinador.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Detalle de la publicación.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  titulo: Noticia de ejemplo en el panel
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: null
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [editar, enviar_revision, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+
+    patch:
+      operationId: editarPublicacionPanel
+      summary: Editar una publicación del panel
+      description: |
+        Actualiza los campos enviados. Responde `403` si el rol no puede editar ese tipo,
+        si pertenece a otra sede o a un grupo ajeno al Coordinador; `409` si el estado actual
+        no permite editar o si el slug ya existe.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoEditarPublicacion"
+            example:
+              titulo: Título actualizado de ejemplo
+      responses:
+        "200":
+          description: Publicación actualizada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  titulo: Título actualizado de ejemplo
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: null
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [editar, enviar_revision, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+    delete:
+      operationId: eliminarPublicacionPanel
+      summary: Eliminar una publicación del panel
+      description: Elimina la publicación si el rol, sede, grupo y estado actual lo permiten (`403` o `409` en caso contrario).
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "204":
+          description: Publicación eliminada correctamente.
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/enviar-revision:
+    post:
+      operationId: enviarPublicacionARevision
+      summary: Enviar una noticia o nota de prensa a revisión
+      description: Pasa una noticia en `BORRADOR` a `EN_REVISION` si cumple los requisitos de publicación. Responde `403` por permiso/sede/grupo y `409` por estado inválido.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Publicación enviada a revisión.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: EN_REVISION
+                    nombre: En revisión
+                  titulo: Noticia de ejemplo en el panel
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: null
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: []
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/aprobar:
+    post:
+      operationId: aprobarPublicacionPanel
+      summary: Aprobar una publicación en revisión
+      description: Pasa una publicación en `EN_REVISION` a `PUBLICADO` (exige `noticias.publicar` y misma sede).
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoAprobarPublicacion"
+            example:
+              fechaPublicacion: "2026-11-15T10:00:00-04:00"
+      responses:
+        "200":
+          description: Publicación aprobada y publicada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: PUBLICADO
+                    nombre: Publicado
+                  titulo: Noticia de ejemplo en el panel
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: "2026-11-15T10:00:00-04:00"
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision:
+                    revisadoPor:
+                      id: 2
+                      nombreCompleto: Revisor de ejemplo
+                    fecha: "2026-11-12T11:00:00-04:00"
+                    observacion: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: true
+                  acciones: [editar, archivar, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/rechazar:
+    post:
+      operationId: rechazarPublicacionPanel
+      summary: Rechazar una publicación en revisión
+      description: Devuelve una publicación en `EN_REVISION` a `BORRADOR` dejando una observación obligatoria (exige `noticias.publicar`).
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoRechazarPublicacion"
+            example:
+              observacion: Por favor completa la fecha del encuentro (de ejemplo).
+      responses:
+        "200":
+          description: Publicación devuelta a borrador con observación.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: NOTICIA
+                    nombre: Noticia
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  titulo: Noticia de ejemplo en el panel
+                  slug: noticia-de-ejemplo-en-el-panel
+                  resumen: Resumen de ejemplo.
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: null
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision:
+                    revisadoPor:
+                      id: 2
+                      nombreCompleto: Revisor de ejemplo
+                    fecha: "2026-11-12T11:00:00-04:00"
+                    observacion: Por favor completa la fecha del encuentro (de ejemplo).
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [editar, enviar_revision, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/publicar:
+    post:
+      operationId: publicarPublicacionPanel
+      summary: Publicar o programar directamente una publicación
+      description: Publica directamente desde `BORRADOR` (exige `avisos.gestionar` o `noticias.publicar` según el tipo, y misma sede).
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoPublicarPublicacion"
+            example:
+              fechaPublicacion: "2026-11-15T10:00:00-04:00"
+              fechaExpiracion: null
+      responses:
+        "200":
+          description: Publicación marcada como `PUBLICADO`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: AVISO
+                    nombre: Aviso
+                  estado:
+                    codigo: PUBLICADO
+                    nombre: Publicado
+                  titulo: Aviso de ejemplo en el panel
+                  slug: aviso-de-ejemplo-en-el-panel
+                  resumen: null
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: "2026-11-15T10:00:00-04:00"
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: true
+                  acciones: [editar, archivar, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/archivar:
+    post:
+      operationId: archivarPublicacionPanel
+      summary: Archivar una publicación publicada
+      description: Pasa una publicación en estado `PUBLICADO` a `ARCHIVADO` si el rol y la sede tienen permiso.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Publicación archivada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: AVISO
+                    nombre: Aviso
+                  estado:
+                    codigo: ARCHIVADO
+                    nombre: Archivado
+                  titulo: Aviso de ejemplo en el panel
+                  slug: aviso-de-ejemplo-en-el-panel
+                  resumen: null
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: "2026-11-15T10:00:00-04:00"
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [restaurar, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /admin/publicaciones/{id}/restaurar:
+    post:
+      operationId: restaurarPublicacionPanel
+      summary: Restaurar una publicación archivada a borrador
+      description: Devuelve una publicación en estado `ARCHIVADO` a `BORRADOR` si el rol y la sede tienen permiso.
+      tags:
+        - Publicaciones
+      security:
+        - cookieSesion: []
+      parameters:
+        - $ref: "#/components/parameters/IdRuta"
+      responses:
+        "200":
+          description: Publicación restaurada a borrador.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/PublicacionDetallePanel"
+              example:
+                datos:
+                  id: 10
+                  sede:
+                    id: 1
+                    nombre: Parroquia Central (de ejemplo)
+                    slug: parroquia-central
+                  tipo:
+                    codigo: AVISO
+                    nombre: Aviso
+                  estado:
+                    codigo: BORRADOR
+                    nombre: Borrador
+                  titulo: Aviso de ejemplo en el panel
+                  slug: aviso-de-ejemplo-en-el-panel
+                  resumen: null
+                  categoria: null
+                  imagenPortada: null
+                  urlExterna: null
+                  abrirEnlaceDirecto: false
+                  destacada: false
+                  fechaPublicacion: "2026-11-15T10:00:00-04:00"
+                  fechaExpiracion: null
+                  contenido:
+                    formato: blocknote
+                    version: 1
+                    bloques: []
+                  serviciosRelacionados: []
+                  gruposRelacionados: []
+                  autor:
+                    id: 1
+                    nombreCompleto: Autor de ejemplo
+                  revision: null
+                  fechaCreacion: "2026-11-12T09:00:00-04:00"
+                  visibleEnPortal: false
+                  acciones: [editar, publicar, eliminar]
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          $ref: "#/components/responses/Conflicto"
   # <<< panel-contenido <<<
 
   # >>> panel-administracion (dueño: D) >>>
@@ -3809,6 +4713,272 @@ components:
         textoAlternativo:
           type: [string, "null"]
           maxLength: 200
+
+    ContenidoBlockNote:
+      type: object
+      required: [formato, version, bloques]
+      additionalProperties: false
+      properties:
+        formato:
+          type: string
+          const: blocknote
+        version:
+          type: integer
+          const: 1
+        bloques:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: true
+
+    RevisionPublicacionPanel:
+      type: object
+      required: [revisadoPor, fecha, observacion]
+      properties:
+        revisadoPor:
+          $ref: "#/components/schemas/AutorResumido"
+        fecha:
+          type: string
+          format: date-time
+        observacion:
+          type: [string, "null"]
+
+    PublicacionResumenPanel:
+      type: object
+      required:
+        - id
+        - sede
+        - tipo
+        - estado
+        - titulo
+        - slug
+        - resumen
+        - categoria
+        - imagenPortada
+        - urlExterna
+        - abrirEnlaceDirecto
+        - destacada
+        - fechaPublicacion
+        - fechaExpiracion
+        - autor
+        - revision
+        - fechaCreacion
+        - visibleEnPortal
+        - acciones
+      properties:
+        id:
+          type: integer
+        sede:
+          $ref: "#/components/schemas/SedePadreResumida"
+        tipo:
+          $ref: "#/components/schemas/Enumeracion"
+        estado:
+          $ref: "#/components/schemas/Enumeracion"
+        titulo:
+          type: string
+        slug:
+          type: string
+        resumen:
+          type: [string, "null"]
+        categoria:
+          oneOf:
+            - $ref: "#/components/schemas/CategoriaPublicacion"
+            - type: "null"
+        imagenPortada:
+          oneOf:
+            - $ref: "#/components/schemas/ImagenResumida"
+            - type: "null"
+        urlExterna:
+          type: [string, "null"]
+        abrirEnlaceDirecto:
+          type: boolean
+        destacada:
+          type: boolean
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+        fechaExpiracion:
+          type: [string, "null"]
+          format: date-time
+        autor:
+          $ref: "#/components/schemas/AutorResumido"
+        revision:
+          oneOf:
+            - $ref: "#/components/schemas/RevisionPublicacionPanel"
+            - type: "null"
+        fechaCreacion:
+          type: string
+          format: date-time
+        visibleEnPortal:
+          type: boolean
+        acciones:
+          type: array
+          items:
+            type: string
+            enum:
+              - editar
+              - enviar_revision
+              - aprobar
+              - rechazar
+              - publicar
+              - archivar
+              - restaurar
+              - eliminar
+
+    PublicacionDetallePanel:
+      allOf:
+        - $ref: "#/components/schemas/PublicacionResumenPanel"
+        - type: object
+          required: [contenido, serviciosRelacionados, gruposRelacionados]
+          properties:
+            contenido:
+              $ref: "#/components/schemas/ContenidoBlockNote"
+            serviciosRelacionados:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedePadreResumida"
+            gruposRelacionados:
+              type: array
+              items:
+                $ref: "#/components/schemas/SedePadreResumida"
+
+    CuerpoCrearPublicacion:
+      type: object
+      required: [tipo, titulo, contenido]
+      additionalProperties: false
+      properties:
+        tipo:
+          type: string
+          enum: [AVISO, NOTICIA, NOTA_DE_PRENSA]
+        sedeId:
+          type: integer
+          minimum: 1
+        titulo:
+          type: string
+          minLength: 3
+          maxLength: 200
+        slug:
+          type: [string, "null"]
+          maxLength: 200
+        resumen:
+          type: [string, "null"]
+          maxLength: 400
+        categoriaId:
+          type: [integer, "null"]
+          minimum: 1
+        imagenPortadaId:
+          type: [integer, "null"]
+          minimum: 1
+        contenido:
+          $ref: "#/components/schemas/ContenidoBlockNote"
+        urlExterna:
+          type: [string, "null"]
+          maxLength: 500
+        abrirEnlaceDirecto:
+          type: boolean
+          default: false
+        destacada:
+          type: boolean
+          default: false
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+        fechaExpiracion:
+          type: [string, "null"]
+          format: date-time
+        servicioIds:
+          type: array
+          maxItems: 10
+          items:
+            type: integer
+            minimum: 1
+        grupoIds:
+          type: array
+          maxItems: 10
+          items:
+            type: integer
+            minimum: 1
+
+    CuerpoEditarPublicacion:
+      type: object
+      additionalProperties: false
+      properties:
+        tipo:
+          not: {}
+          description: El tipo de publicación no se puede modificar.
+        titulo:
+          type: string
+          minLength: 3
+          maxLength: 200
+        slug:
+          type: [string, "null"]
+          maxLength: 200
+        resumen:
+          type: [string, "null"]
+          maxLength: 400
+        categoriaId:
+          type: [integer, "null"]
+          minimum: 1
+        imagenPortadaId:
+          type: [integer, "null"]
+          minimum: 1
+        contenido:
+          $ref: "#/components/schemas/ContenidoBlockNote"
+        urlExterna:
+          type: [string, "null"]
+          maxLength: 500
+        abrirEnlaceDirecto:
+          type: boolean
+        destacada:
+          type: boolean
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+        fechaExpiracion:
+          type: [string, "null"]
+          format: date-time
+        servicioIds:
+          type: array
+          maxItems: 10
+          items:
+            type: integer
+            minimum: 1
+        grupoIds:
+          type: array
+          maxItems: 10
+          items:
+            type: integer
+            minimum: 1
+
+    CuerpoAprobarPublicacion:
+      type: object
+      additionalProperties: false
+      properties:
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+
+    CuerpoPublicarPublicacion:
+      type: object
+      additionalProperties: false
+      properties:
+        fechaPublicacion:
+          type: [string, "null"]
+          format: date-time
+        fechaExpiracion:
+          type: [string, "null"]
+          format: date-time
+
+    CuerpoRechazarPublicacion:
+      type: object
+      required: [observacion]
+      additionalProperties: false
+      properties:
+        observacion:
+          type: string
+          minLength: 5
+          maxLength: 500
     # <<< panel-contenido <<<
 
     # >>> panel-administracion (dueño: D) >>>
