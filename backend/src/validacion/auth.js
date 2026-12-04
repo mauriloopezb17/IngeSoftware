@@ -63,3 +63,10 @@ export const codigoVerificacion = z
 export const cuerpoVerificarCodigoLogin = z.strictObject({
   codigo: codigoVerificacion,
 });
+
+export const cuerpoDesactivarDosPasos = z.strictObject({
+  contrasena: z
+    .string({ error: 'Es obligatoria.' })
+    .min(1, 'Es obligatoria.')
+    .max(200, 'Debe tener como máximo 200 caracteres.'),
+});

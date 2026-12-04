@@ -1618,6 +1618,9 @@ paths:
                   permisos:
                     - avisos.gestionar
                     - eventos.gestionar
+                  dosPasos:
+                    activa: false
+                    exigida: false
                   fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
         "202":
@@ -1714,6 +1717,9 @@ paths:
                   permisos:
                     - usuarios.gestionar
                     - documentacion.ver
+                  dosPasos:
+                    activa: false
+                    exigida: false
                   fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
         "401":
@@ -1772,6 +1778,9 @@ paths:
                   permisos:
                     - avisos.gestionar
                     - eventos.gestionar
+                  dosPasos:
+                    activa: false
+                    exigida: false
                   fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
         "400":
@@ -1881,6 +1890,9 @@ paths:
                     slug: parroquia-central
                   permisos:
                     - avisos.gestionar
+                  dosPasos:
+                    activa: true
+                    exigida: false
                   fechaUltimoAcceso: "2026-11-12T08:31:05-04:00"
                   sesionExpiraEn: "2026-11-12T16:31:05-04:00"
         "400":
@@ -2023,6 +2035,123 @@ paths:
                 example: no-store
         "400":
           $ref: "#/components/responses/ErrorValidacion"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+
+  /auth/dos-pasos/activar:
+    post:
+      operationId: activarDosPasos
+      summary: Enviar código por correo para activar la verificación en dos pasos
+      description: |
+        Envía un código de 6 dígitos (válido 10 minutos) al correo del usuario
+        autenticado. Exige espera de **60 segundos** y máximo **10 códigos** por
+        cuenta y hora.
+      tags:
+        - Recuperación y cuenta
+      security:
+        - cookieSesion: []
+      responses:
+        "202":
+          description: Código de activación enviado por correo.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    $ref: "#/components/schemas/AvisoActivarDosPasos"
+              example:
+                datos:
+                  correoParcial: us•••@ejemplo.test
+                  expiraEn: "2026-11-12T08:41:05-04:00"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "429":
+          $ref: "#/components/responses/DemasiadasSolicitudes"
+        "503":
+          $ref: "#/components/responses/ServicioNoDisponible"
+
+  /auth/dos-pasos/confirmar:
+    post:
+      operationId: confirmarDosPasos
+      summary: Confirmar la activación de la verificación en dos pasos
+      description: |
+        Valida el código de 6 dígitos enviado por correo, activa `dos_pasos`,
+        registra el cambio en la bitácora y envía un correo de aviso.
+      tags:
+        - Recuperación y cuenta
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoVerificarCodigo"
+            example:
+              codigo: "123456"
+      responses:
+        "204":
+          description: Verificación en dos pasos activada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+
+  /auth/dos-pasos/desactivar:
+    post:
+      operationId: desactivarDosPasos
+      summary: Desactivar la verificación en dos pasos de la cuenta actual
+      description: |
+        Desactiva `dos_pasos` tras comprobar la contraseña actual. Rechaza con
+        `409` si el administrador exige la verificación en la cuenta.
+      tags:
+        - Recuperación y cuenta
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CuerpoDesactivarDosPasos"
+            example:
+              contrasena: ContrasenaDeEjemplo2026!
+      responses:
+        "204":
+          description: Verificación en dos pasos desactivada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/SinPermiso"
+        "409":
+          $ref: "#/components/responses/Conflicto"
         "429":
           $ref: "#/components/responses/DemasiadasSolicitudes"
   # <<< sesion-recuperacion <<<
@@ -3193,6 +3322,7 @@ components:
         - rol
         - sede
         - permisos
+        - dosPasos
         - fechaUltimoAcceso
         - sesionExpiraEn
       properties:
@@ -3221,6 +3351,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SedePadreResumida"
+        dosPasos:
+          type: object
+          required: [activa, exigida]
+          properties:
+            activa:
+              type: boolean
+            exigida:
+              type: boolean
         fechaUltimoAcceso:
           type: [string, "null"]
           format: date-time
@@ -3256,6 +3394,31 @@ components:
         codigo:
           type: string
           pattern: "^\\d{6}$"
+
+    AvisoActivarDosPasos:
+      type: object
+      additionalProperties: false
+      required:
+        - correoParcial
+        - expiraEn
+      properties:
+        correoParcial:
+          type: string
+        expiraEn:
+          type: string
+          format: date-time
+
+    CuerpoDesactivarDosPasos:
+      type: object
+      additionalProperties: false
+      required:
+        - contrasena
+      properties:
+        contrasena:
+          type: string
+          minLength: 1
+          maxLength: 200
+          writeOnly: true
 
     CuerpoRecuperarContrasena:
       type: object

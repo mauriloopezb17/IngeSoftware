@@ -9,6 +9,9 @@
 //   POST  /api/auth/recuperar-contrasena
 //   POST  /api/auth/restablecer-contrasena/validar
 //   POST  /api/auth/restablecer-contrasena
+//   POST  /api/auth/dos-pasos/activar
+//   POST  /api/auth/dos-pasos/confirmar
+//   POST  /api/auth/dos-pasos/desactivar
 import { Router } from 'express';
 import * as auth from '../controllers/auth.controller.js';
 import * as cuenta from '../controllers/cuenta.controller.js';
@@ -16,6 +19,7 @@ import { autenticar } from '../middlewares/autenticar.js';
 import { validar } from '../middlewares/validar.js';
 import {
   cuerpoCambiarContrasena,
+  cuerpoDesactivarDosPasos,
   cuerpoLogin,
   cuerpoRecuperarContrasena,
   cuerpoRestablecerContrasena,
@@ -58,6 +62,21 @@ router.post(
   '/restablecer-contrasena',
   validar({ body: cuerpoRestablecerContrasena }),
   auth.restablecerContrasena,
+);
+
+// Bloque B (ola 2): activar y desactivar verificación en dos pasos
+router.post('/dos-pasos/activar', autenticar, auth.activarDosPasos);
+router.post(
+  '/dos-pasos/confirmar',
+  autenticar,
+  validar({ body: cuerpoVerificarCodigoLogin }),
+  auth.confirmarDosPasos,
+);
+router.post(
+  '/dos-pasos/desactivar',
+  autenticar,
+  validar({ body: cuerpoDesactivarDosPasos }),
+  auth.desactivarDosPasos,
 );
 
 export default router;

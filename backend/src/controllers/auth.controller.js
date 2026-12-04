@@ -162,3 +162,36 @@ export async function restablecerContrasena(req, res) {
   req.log.info({ usuarioId }, 'Contraseña restablecida por enlace');
   res.set('Cache-Control', SIN_CACHE).status(204).end();
 }
+
+export async function activarDosPasos(req, res) {
+  const datos = await servicio.solicitarActivarDosPasos(req.usuario.fila, req.log);
+  req.log.info({ usuarioId: req.usuario.id }, 'Código de activación en dos pasos enviado');
+  res.set('Cache-Control', SIN_CACHE).status(202).json({ datos });
+}
+
+export async function confirmarDosPasos(req, res) {
+  await servicio.confirmarActivarDosPasos(
+    { usuarioId: req.usuario.id, codigo: req.validado.body.codigo },
+    contextoDe(req),
+  );
+  req.log.info({ usuarioId: req.usuario.id }, 'Verificación en dos pasos activada');
+  res.set('Cache-Control', SIN_CACHE).status(204).end();
+}
+
+const esDesactivarFallido = (error) =>
+  error.codigo === 'VALIDACION' &&
+  error.detalles?.some((detalle) => detalle.campo === 'contrasena');
+
+export async function desactivarDosPasos(req, res) {
+  await conLimiteDeIntentos(
+    { ip: req.ip, correo: req.usuario.fila.correo, log: req.log },
+    () =>
+      servicio.desactivarDosPasos(
+        { usuarioId: req.usuario.id, contrasena: req.validado.body.contrasena },
+        contextoDe(req),
+      ),
+    esDesactivarFallido,
+  );
+  req.log.info({ usuarioId: req.usuario.id }, 'Verificación en dos pasos desactivada');
+  res.set('Cache-Control', SIN_CACHE).status(204).end();
+}

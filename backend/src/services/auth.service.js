@@ -25,9 +25,16 @@ import { enviarCorreo } from './correo.service.js';
 import {
   conLimiteDeIntentos,
   exigirYRegistrarCodigoPorCuenta,
+  exigirYRegistrarReenvioActivacion,
   exigirYRegistrarReenvioLogin,
 } from './limiteIntentos.service.js';
-import { codigoInicioSesion, contrasenaCambiada, recuperarContrasena } from './plantillasCorreo.js';
+import {
+  avisoDosPasos,
+  codigoActivarDosPasos,
+  codigoInicioSesion,
+  contrasenaCambiada,
+  recuperarContrasena,
+} from './plantillasCorreo.js';
 import {
   PROPOSITOS_TOKEN,
   consumirEnlace,
@@ -62,6 +69,10 @@ export function aUsuarioSesion(fila, sesionExpiraEn, gruposAsignados = []) {
         : { id: fila.sede_id, nombre: fila.sede_nombre, slug: fila.sede_slug },
     permisos: [...permisosDe(rol.codigo)],
     ...(rol.codigo === 'COORDINADOR' ? { gruposAsignados } : {}),
+    dosPasos: {
+      activa: Boolean(fila.dos_pasos),
+      exigida: Boolean(fila.dos_pasos_exigido),
+    },
     fechaUltimoAcceso: formatearFechaHora(fila.fecha_ultimo_acceso),
     sesionExpiraEn: formatearFechaHora(sesionExpiraEn),
   };
@@ -305,6 +316,134 @@ export async function reenviarCodigoLogin({ tokenVerificacion, log }) {
   } catch (error) {
     await tokensCuentaModel.anularActivos(fila.id, PROPOSITOS_TOKEN.CODIGO_INICIO_SESION);
     throw error;
+  }
+}
+
+export async function solicitarActivarDosPasos(usuario, log) {
+  if (usuario.dos_pasos) {
+    throw ErrorApp.conflicto('La verificación en dos pasos ya está activa en tu cuenta.');
+  }
+
+  if (obtenerEntorno().correo.transporte === 'desactivado') {
+    throw ErrorApp.servicioNoDisponible('El envío de correos no está configurado.');
+  }
+
+  await exigirYRegistrarReenvioActivacion(usuario.id, log);
+
+  const codigo = await crearCodigo(
+    usuario.id,
+    PROPOSITOS_TOKEN.ACTIVAR_DOS_PASOS,
+    DURACION_VERIFICACION_SEG,
+  );
+  try {
+    await enviarCorreo({
+      para: usuario.correo,
+      ...codigoActivarDosPasos({ nombreCompleto: usuario.nombre_completo, codigo }),
+    });
+  } catch (error) {
+    await tokensCuentaModel.anularActivos(usuario.id, PROPOSITOS_TOKEN.ACTIVAR_DOS_PASOS);
+    throw error;
+  }
+
+  const expiraEn = new Date(Date.now() + DURACION_VERIFICACION_SEG * 1000);
+  return {
+    correoParcial: enmascararCorreo(usuario.correo),
+    expiraEn: formatearFechaHora(expiraEn),
+  };
+}
+
+export async function confirmarActivarDosPasos(
+  { usuarioId, codigo },
+  contexto = CONTEXTO_DEL_SISTEMA,
+) {
+  const usuario = await usuarios.buscarPorId(usuarioId);
+  if (!usuario?.activo) {
+    throw ErrorApp.noAutenticado(MENSAJE_SESION_EXPIRADA);
+  }
+  if (usuario.dos_pasos) {
+    throw ErrorApp.conflicto('La verificación en dos pasos ya está activa en tu cuenta.');
+  }
+
+  const valido = await verificarCodigo(usuarioId, PROPOSITOS_TOKEN.ACTIVAR_DOS_PASOS, codigo);
+  if (!valido) {
+    const sigueActivo = await tieneCodigoActivo(usuarioId, PROPOSITOS_TOKEN.ACTIVAR_DOS_PASOS);
+    throw ErrorApp.validacion(undefined, [
+      {
+        campo: 'codigo',
+        mensaje: sigueActivo
+          ? 'El código no es correcto.'
+          : 'El código no es válido o ya venció. Pide uno nuevo.',
+      },
+    ]);
+  }
+
+  await transaccion(async (db) => {
+    await usuarios.actualizarDosPasos(usuarioId, true, db);
+    await registrarCambio(db, contexto, {
+      entidad: 'usuario',
+      entidadId: usuarioId,
+      accion: 'UPDATE',
+      anterior: { dos_pasos: false },
+      nuevo: { dos_pasos: true },
+    });
+  });
+
+  if (obtenerEntorno().correo.transporte !== 'desactivado') {
+    enviarCorreo({
+      para: usuario.correo,
+      ...avisoDosPasos({ nombreCompleto: usuario.nombre_completo, activa: true }),
+    }).catch((err) => {
+      obtenerLogger().warn(
+        { motivo: err.code ?? err.message },
+        'No se pudo enviar el aviso de activación en dos pasos',
+      );
+    });
+  }
+}
+
+export async function desactivarDosPasos(
+  { usuarioId, contrasena },
+  contexto = CONTEXTO_DEL_SISTEMA,
+) {
+  const usuario = await usuarios.buscarPorId(usuarioId);
+  if (!usuario?.activo) {
+    throw ErrorApp.noAutenticado(MENSAJE_SESION_EXPIRADA);
+  }
+  if (usuario.dos_pasos_exigido) {
+    throw ErrorApp.conflicto('El administrador exige la verificación en dos pasos en tu cuenta.');
+  }
+  if (!usuario.dos_pasos) {
+    throw ErrorApp.conflicto('La verificación en dos pasos no está activa.');
+  }
+
+  const hashActual = await usuarios.obtenerHashContrasena(usuarioId);
+  if (!hashActual || !(await verificarContrasena(contrasena, hashActual))) {
+    throw ErrorApp.validacion(undefined, [
+      { campo: 'contrasena', mensaje: 'La contraseña actual es incorrecta.' },
+    ]);
+  }
+
+  await transaccion(async (db) => {
+    await usuarios.actualizarDosPasos(usuarioId, false, db);
+    await registrarCambio(db, contexto, {
+      entidad: 'usuario',
+      entidadId: usuarioId,
+      accion: 'UPDATE',
+      anterior: { dos_pasos: true },
+      nuevo: { dos_pasos: false },
+    });
+  });
+
+  if (obtenerEntorno().correo.transporte !== 'desactivado') {
+    enviarCorreo({
+      para: usuario.correo,
+      ...avisoDosPasos({ nombreCompleto: usuario.nombre_completo, activa: false }),
+    }).catch((err) => {
+      obtenerLogger().warn(
+        { motivo: err.code ?? err.message },
+        'No se pudo enviar el aviso de desactivación en dos pasos',
+      );
+    });
   }
 }
 

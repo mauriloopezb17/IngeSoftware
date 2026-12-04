@@ -58,6 +58,10 @@ export async function cerrarSesiones(id, db = { consultar }) {
   return rows[0]?.sesiones_validas_desde;
 }
 
+export async function actualizarDosPasos(id, activa, db = { consultar }) {
+  await db.consultar('UPDATE usuario SET dos_pasos = $2 WHERE id = $1', [id, Boolean(activa)]);
+}
+
 export async function gruposAsignadosDe(usuarioId, db = { consultar }) {
   const { rows } = await db.consultar(
     `SELECT g.id, g.nombre, g.slug
